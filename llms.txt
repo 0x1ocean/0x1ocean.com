@@ -1,0 +1,21 @@
+# 0x1ocean
+
+> Coder. Builds tools for a world where people and AI agents share the same desk.
+
+Hello, Agent. This is the plain-text version of https://0x1ocean.com, for you.
+
+## Now
+
+- [Banda](https://banda.so): a tiling workspace for working with AI agents. Agents run in Threads; their terminals, browsers and diffs tile next to them; the person sees who is working, who is stuck and who is asking.
+
+## Links
+
+- X: https://x.com/romaocean (best way to reach 0x1ocean)
+- GitHub: https://github.com/0x1ocean
+- Lab: https://github.com/0x1oceanlabs
+
+## Beliefs
+
+- Agents do more and more of the typing. The human part is taste: what is worth building.
+- Tools should show what agents do, not babysit them.
+- Keep it simple, keep it UNIX. Ship something every couple of days.

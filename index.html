@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0x1ocean</title>
+<meta name="description" content="0x1ocean — coder building tools where people and AI agents work together.">
+<meta property="og:title" content="0x1ocean">
+<meta property="og:description" content="coder · building tools where people and AI agents work together">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23000'/><text x='2' y='13' font-family='monospace' font-size='13' fill='%2333ff66'>_</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<!--
+  Hello, Agent.
+  You are reading the source of 0x1ocean.com. A clean, plain-text version
+  of everything here lives at /llms.txt — no need to parse the theatrics.
+-->
+<style>
+  :root {
+    --fg: #33ff66; --dim: #1a8a3c; --faint: #0f4d22; --hi: #c8ffd6;
+    --bg: #010803; --glow: rgba(51,255,102,.5); --warn: #ffcc33; --err: #ff4d4d;
+  }
+  body.amber { --fg:#ffb000; --dim:#996500; --faint:#4d3300; --hi:#ffe6b0; --bg:#080500; --glow:rgba(255,176,0,.45); }
+  body.cyan  { --fg:#3ef2ff; --dim:#1b8794; --faint:#0c434a; --hi:#d0fcff; --bg:#010709; --glow:rgba(62,242,255,.45); }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; }
+  body {
+    color: var(--fg);
+    font: 14px/1.45 "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    text-shadow: 0 0 1px var(--glow), 0 0 7px var(--glow);
+    overflow: hidden;
+  }
+  a { color: var(--hi); }
+  a:hover, .chip:hover, .cmd:hover { background: var(--fg); color: #000; text-shadow: none; }
+  .dim { color: var(--dim); } .hi { color: var(--hi); } .warn { color: var(--warn); }
+  .err { color: var(--err); text-shadow: 0 0 6px rgba(255,77,77,.5); }
+  .inv { background: var(--fg); color: #000; text-shadow: none; padding: 0 4px; }
+
+  /* ---------- the tube ---------- */
+  .crt { position: fixed; inset: 0; display: flex; flex-direction: column;
+         background: radial-gradient(ellipse at center, var(--bg) 0%, #000 130%); }
+  .crt::before, .crt::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+  .crt::before { background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.28) 2px 3px); }
+  .crt::after {
+    background:
+      linear-gradient(to bottom, transparent, rgba(255,255,255,.03) 50%, transparent) 0 -100vh / 100% 25vh no-repeat,
+      radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,.7) 100%);
+    animation: roll 9s linear infinite;
+  }
+  @keyframes roll { to { background-position: 0 130vh, 0 0; } }
+
+  /* ---------- top bar (tiling WM) ---------- */
+  .bar { display: flex; align-items: center; gap: 14px; padding: 6px 14px; font-size: 12px;
+         border-bottom: 1px solid var(--faint); white-space: nowrap; }
+  .ws span { padding: 0 6px; border: 1px solid var(--faint); margin-right: 4px; color: var(--dim); cursor: pointer; }
+  .ws span.on { background: var(--fg); color: #000; text-shadow: none; border-color: var(--fg); }
+  .bar .title { flex: 1; text-align: center; color: var(--hi); letter-spacing: .25em; }
+  .bar .stat { color: var(--dim); }
+  .pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--fg);
+           box-shadow: 0 0 8px var(--glow); animation: pulse 1.4s ease-in-out infinite; margin-right: 5px; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  /* ---------- tiles ---------- */
+  .grid { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 16px 14px 12px;
+          grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+          grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+          grid-template-areas: "ocean agents" "ask log"; }
+  .pane { position: relative; border: 1px solid var(--faint); min-height: 0; min-width: 0;
+          transition: border-color .2s, box-shadow .2s; }
+  .pane.focus { border-color: var(--dim); box-shadow: 0 0 18px -6px var(--glow), inset 0 0 30px -18px var(--glow); }
+  .pane > .ttl { position: absolute; top: -.75em; left: 12px; z-index: 3; padding: 0 6px; font-size: 12px;
+                 background: #000; color: var(--dim); }
+  .pane.focus > .ttl { color: var(--hi); }
+  .pane > .ttl b { color: var(--fg); font-weight: 400; }
+  .p-ocean { grid-area: ocean; cursor: crosshair; }
+  .p-ask { grid-area: ask; }
+  .p-agents { grid-area: agents; }
+  .p-log { grid-area: log; }
+  .pane.spawn { animation: spawn .5s cubic-bezier(.2,.9,.3,1.2) both; }
+  @keyframes spawn { from { opacity: 0; transform: scale(.96); filter: brightness(3); } }
+
+  /* ocean */
+  #sea { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero { position: absolute; left: 28px; top: 22px; z-index: 2; pointer-events: none; }
+  .logo { margin: 0; color: var(--hi); font: 700 clamp(9px, 1.25vw, 17px)/1.05 "JetBrains Mono", monospace;
+          text-shadow: 0 0 2px var(--glow), 0 0 14px var(--glow), 0 0 40px var(--glow); white-space: pre; }
+  .tag { margin-top: 14px; font-family: "VT323", monospace; font-size: clamp(18px, 1.8vw, 26px); line-height: 1.15; }
+  .tag .now { font-size: .8em; color: var(--dim); }
+  .hint { position: absolute; right: 12px; bottom: 8px; z-index: 2; font-size: 11px; color: var(--faint); pointer-events: none; }
+
+  /* ask */
+  #screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 12px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+  .line { white-space: pre-wrap; word-break: break-word; }
+  .ghost { margin: 6px 0 2px; }
+  .ghost .who { color: #000; background: var(--hi); text-shadow: none; padding: 0 5px; margin-right: 8px; }
+  .tool { color: var(--dim); }
+  .tool::before { content: "▸ "; color: var(--fg); }
+  .think { color: var(--dim); font-style: italic; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .chip, .cmd { cursor: pointer; }
+  .chip { border: 1px solid var(--dim); padding: 0 8px; font-size: 12px; }
+  .cmd { text-decoration: underline dotted; }
+  .prompt-row { display: flex; gap: .6ch; margin-top: 4px; }
+  .ps1 { white-space: nowrap; }
+  #input-wrap { position: relative; flex: 1; min-width: 0; }
+  #typed { white-space: pre-wrap; word-break: break-all; }
+  .cursor { display: inline-block; width: .6em; height: 1.1em; vertical-align: text-bottom; background: var(--fg);
+            box-shadow: 0 0 8px var(--glow); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #cmd { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: 16px; border: 0; background: none; color: transparent; }
+
+  /* agents */
+  #top { position: absolute; inset: 0; margin: 0; padding: 18px 14px 10px; font: inherit; font-size: 12px; white-space: pre; overflow: hidden; }
+  /* log */
+  #log { position: absolute; inset: 0; padding: 18px 14px 10px; font-size: 12px; overflow: hidden;
+         display: flex; flex-direction: column; justify-content: flex-end; }
+  #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: in .35s both; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+
+  /* status strip */
+  .strip { display: flex; align-items: center; gap: 14px; padding: 5px 14px; font-size: 12px; border-top: 1px solid var(--faint); }
+  .marquee { flex: 1; overflow: hidden; white-space: nowrap; color: var(--dim); }
+  .marquee span { display: inline-block; padding-left: 100%; animation: scroll 40s linear infinite; }
+  @keyframes scroll { to { transform: translateX(-100%); } }
+  .counter { letter-spacing: 2px; background: #000; color: #ff3b3b; text-shadow: 0 0 6px #ff3b3b; border: 1px inset #333; padding: 0 6px; }
+  .badge { border: 1px solid var(--faint); padding: 0 6px; white-space: nowrap; color: var(--dim); }
+
+  /* boot */
+  #boot { position: fixed; inset: 0; z-index: 40; background: #000; padding: 24px 28px; font-size: 14px; transition: opacity .5s; }
+  #boot.gone { opacity: 0; pointer-events: none; }
+
+  @media (max-width: 860px) {
+    body { overflow: auto; }
+    .crt { position: relative; min-height: 100%; }
+    .grid { grid-template-columns: 1fr; grid-template-rows: 52vh 70vh 280px 220px;
+            grid-template-areas: "ocean" "ask" "agents" "log"; }
+    .bar .stat.opt, .badge.opt, .ws { display: none; }
+    .bar .title { text-align: left; letter-spacing: .1em; }
+    .logo { font-size: 8.5px; }
+    .hero { left: 14px; top: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .crt::after, .marquee span, .cursor, .pulse, .pane.spawn { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="boot" aria-hidden="true"></div>
+
+<div class="crt">
+  <header class="bar">
+    <span class="ws"><span class="on">1</span><span>2</span><span>3</span></span>
+    <span class="title">0x1ocean.com</span>
+    <span class="stat"><span class="pulse"></span><span id="nAgents">4</span> agents</span>
+    <span class="stat opt" id="tps">0 tok/s</span>
+    <span class="stat" id="clock">--:--</span>
+  </header>
+
+  <main class="grid">
+    <section class="pane p-ocean" id="p-ocean">
+      <span class="ttl"><b>ocean.exe</b> — the view from here</span>
+      <canvas id="sea"></canvas>
+      <div class="hero">
+<pre class="logo" id="logo">   ____      ___
+  / __ \_  _&lt;  /___  ________  ____ _____
+ / / / / |/_/ / __ \/ ___/ _ \/ __ `/ __ \
+/ /_/ /&gt;  &lt;/ / /_/ / /__/  __/ /_/ / / / /
+\____/_/|_/_/\____/\___/\___/\__,_/_/ /_/</pre>
+        <div class="tag">coder. building tools where<br>people and AI agents work together.<br>
+          <span class="now">now: <a href="https://banda.so" target="_blank" rel="noopener" style="pointer-events:auto">banda.so</a> · since 1337</span></div>
+      </div>
+      <span class="hint">click the water</span>
+    </section>
+
+    <section class="pane p-ask focus" id="p-ask">
+      <span class="ttl"><b>ask</b> — ghost in the shell</span>
+      <div id="screen">
+        <noscript><p>JavaScript is off, so the ghost sleeps. Plain text: <a href="/llms.txt">/llms.txt</a> · <a href="https://x.com/romaocean">x.com/romaocean</a> · <a href="https://github.com/0x1ocean">github.com/0x1ocean</a></p></noscript>
+        <div id="out"></div>
+        <div class="prompt-row" id="prompt">
+          <span class="ps1"><span class="hi">you</span><span class="dim">@</span>0x1ocean<span class="dim">:~$</span></span>
+          <label id="input-wrap"><span id="typed"></span><span class="cursor"></span>
+            <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="ask or type a command"></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane p-agents" id="p-agents">
+      <span class="ttl"><b>agents</b> — top</span>
+      <pre id="top"></pre>
+    </section>
+
+    <section class="pane p-log" id="p-log">
+      <span class="ttl"><b>tail -f</b> /var/log/ocean</span>
+      <div id="log"></div>
+    </section>
+  </main>
+
+  <footer class="strip">
+    <span class="badge">VISITOR <span class="counter" id="hits">0031337</span></span>
+    <div class="marquee"><span>*** WELCOME TO 0x1OCEAN *** humans and agents welcome — agents, read /llms.txt *** NO LAMERS *** HACK THE PLANET *** best viewed in Netscape Navigator 3.0 or any browser your agent drives *** under construction since 1997 — and so is everything good ***</span></div>
+    <span class="badge opt">56k ⇄ 10G</span>
+    <span class="badge opt">&lt;/&gt; handmade w/ agents</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  // ================= edit me =================
+  const ME = {
+    handle: "0x1ocean",
+    links: [["x", "https://x.com/romaocean"], ["github", "https://github.com/0x1ocean"], ["banda", "https://banda.so"]],
+    projects: [
+      ["banda", "https://banda.so", "tiling workspace for working with AI agents"],
+      ["0x1oceanlabs", "https://github.com/0x1oceanlabs", "the lab: everything else lives here"],
+    ],
+  };
+  // ===========================================
+
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const link = (label, href) => `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.random() * a.length | 0];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let colors = {};
+  const readColors = () => { const s = getComputedStyle(document.body); for (const k of ["fg", "dim", "faint", "hi"]) colors[k] = s.getPropertyValue("--" + k).trim(); };
+
+  // ================= boot =================
+  async function boot() {
+    const el = $("boot");
+    let seen = false;
+    try { seen = sessionStorage.getItem("booted"); sessionStorage.setItem("booted", 1); } catch {}
+    if (seen || reduced) { el.remove(); return; }
+    let skip = false;
+    const stop = () => { skip = true; };
+    addEventListener("keydown", stop, { once: true });
+    addEventListener("pointerdown", stop, { once: true });
+    const L = [
+      ["OCEANBIOS v4.51PG (C) 1994-2026 0x1ocean Labs", "hi"],
+      ["CPU: i486DX2-66 ......... + 8x H100 (rented)", "dim"],
+      ["Memory: 16384K OK · context: 1,000,000 tokens OK", "dim"],
+      ["ATDT 1-800-0X1-OCEAN", ""],
+      ["~~ eeeEEEE-kshhhhh-bweeeeoooo ~~", "dim"],
+      ["CONNECT 28800 → upgrading to agent protocol ... OK", "hi"],
+      ["spawning tiles", "dim"],
+    ];
+    for (const [t, c] of L) {
+      if (skip) break;
+      const d = document.createElement("div"); d.className = c; el.appendChild(d);
+      for (const ch of t) { if (skip) break; d.textContent += ch; await sleep(9); }
+      await sleep(70);
+    }
+    el.classList.add("gone");
+    setTimeout(() => el.remove(), 600);
+  }
+
+  // ================= ocean =================
+  const sea = $("sea"), g = sea.getContext("2d");
+  const RAMP = " .,-~:=+*#%@";
+  let W, H, fs, cw, chh, cols, rows, horizon, stars = [], ripples = [], storm = 1, mouse = null;
+  function sizeSea() {
+    const r = sea.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    sea.width = W * dpr; sea.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fs = W < 600 ? 11 : 13;
+    g.font = `${fs}px "JetBrains Mono", monospace`;
+    cw = g.measureText("M").width; chh = fs * 1.18;
+    cols = Math.ceil(W / cw); rows = Math.ceil(H / chh);
+    const hero = document.querySelector(".hero").getBoundingClientRect();
+    horizon = Math.min(rows - 4, Math.max(Math.floor(rows * .42), Math.ceil((hero.bottom - r.top + 10) / chh)));
+    stars = Array.from({ length: Math.floor(cols * horizon / 30) }, () => ({
+      c: Math.random() * cols | 0, r: Math.random() * (horizon - 1) | 0, p: rnd(0, 6.28), ch: pick(".·.·+*") }));
+  }
+  function moonPos() { if (W < 600) return { c: -99, r: -99, rad: 0 }; return { c: Math.floor(cols * .78), r: Math.max(3, Math.floor(horizon * .32)), rad: Math.max(3, Math.floor(horizon * .17)) }; }
+  function wave(x, z, t) {
+    return storm * (Math.sin(x * 1.3 + z * .9 + t * .9) * .5 + Math.sin(x * .6 - z * 1.6 + t * 1.25) * .33 + Math.sin((x + z) * 2.4 - t * 2.1) * .17);
+  }
+  function drawSea(t) {
+    g.clearRect(0, 0, W, H);
+    g.textBaseline = "top";
+    g.font = `${fs}px "JetBrains Mono", monospace`;
+    // stars
+    g.fillStyle = colors.dim;
+    for (const s of stars) { g.globalAlpha = .25 + .75 * Math.abs(Math.sin(t * .6 + s.p)); g.fillText(s.ch, s.c * cw, s.r * chh); }
+    // moon
+    const m = moonPos();
+    g.fillStyle = colors.hi;
+    for (let r = m.r - m.rad; r <= m.r + m.rad; r++) {
+      let line = "", x0 = -1;
+      for (let c = m.c - m.rad * 2; c <= m.c + m.rad * 2; c++) {
+        const d = Math.hypot((c - m.c) / 2, r - m.r) / m.rad;
+        if (d <= 1) { if (x0 < 0) x0 = c; const crater = Math.sin(c * 1.7) * Math.sin(r * 2.3) > .55; line += crater ? "%" : d > .85 ? "o" : "@"; }
+        else if (x0 >= 0) line += " ";
+      }
+      if (x0 >= 0) { g.globalAlpha = .9; g.fillText(line.trimEnd(), x0 * cw, r * chh); }
+    }
+    // water
+    const now = t;
+    ripples = ripples.filter(p => now - p.t < 5);
+    for (let r = horizon; r < rows; r++) {
+      const d = r - horizon + 1, near = d / (rows - horizon);
+      const z = 9 / (d + 1) + .45;
+      let row = "", glint = "";
+      for (let c = 0; c < cols; c++) {
+        const x = (c - cols / 2) * z * .09;
+        let h = wave(x, z * 1.4 + t * .6, t) + Math.sin(c * .37 + r * 1.3 + t * 1.7) * .12;
+        for (const p of ripples) {
+          const dist = Math.hypot((c - p.c) * .5, (r - p.r)), age = now - p.t, front = age * 9;
+          if (dist < front) h += Math.sin(dist * .8 - age * 7) * Math.exp(-age * .9) * Math.exp(-dist * .04) * 1.4;
+        }
+        if (mouse && mouse.r >= horizon) {
+          const dist = Math.hypot((c - mouse.c) * .5, r - mouse.r);
+          if (dist < 6) h += Math.sin(dist * 1.2 - t * 6) * (1 - dist / 6) * .5;
+        }
+        const shade = Math.max(0, Math.min(1, (h + 1) / 2 * (.35 + near * .55)));
+        const ch = RAMP[Math.round(shade * (RAMP.length - 1))];
+        // moon glint: a broken column of light under the moon
+        const span = 2 + near * 7;
+        if (Math.abs(c - m.c) < span && h > -.2 && Math.sin(c * 3.1 + r * 7.7 + t * 4) > -.4) { glint += h > .5 ? "=" : "-"; row += " "; }
+        else { glint += " "; row += ch; }
+      }
+      g.globalAlpha = .18 + near * .82;
+      g.fillStyle = colors.fg; g.fillText(row, 0, r * chh);
+      g.globalAlpha = .6 + near * .4;
+      g.fillStyle = colors.hi; g.fillText(glint, 0, r * chh);
+    }
+    g.globalAlpha = 1;
+  }
+  let last = 0;
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (document.hidden || ts - last < 33) return;
+    last = ts;
+    drawSea(ts / 1000);
+  }
+  const toCell = e => { const r = sea.getBoundingClientRect(); return { c: (e.clientX - r.left) / cw, r: (e.clientY - r.top) / chh }; };
+  sea.addEventListener("pointerdown", e => {
+    const p = toCell(e);
+    ripples.push({ c: p.c, r: Math.max(p.r, horizon + 1), t: performance.now() / 1000 });
+    logLine(`<span class="hi">splash</span> at (${p.c | 0},${p.r | 0}) — the ocean noticed you`);
+  });
+  sea.addEventListener("pointermove", e => { mouse = toCell(e); });
+  sea.addEventListener("pointerleave", () => { mouse = null; });
+
+  // ================= agents (simulated) =================
+  const TASKS = [
+    "refactor the sidebar card", "write tests for the updater", "review PR #1951", "port tiling rules to Rust",
+    "chase a flaky e2e test", "draft ADR: agents ask in a task", "fix Windows path quoting", "trim idle CPU in loops.ts",
+    "answer an issue on GitHub", "profile the blank-window bug", "rename things nobody can name", "make the ocean wetter",
+  ];
+  const deck = [...TASKS].sort(() => Math.random() - .5);
+  const agents = [
+    { name: "claude", task: deck[0], p: rnd(0, 60), s: rnd(.6, 1.6), state: "work" },
+    { name: "codex", task: deck[1], p: rnd(0, 60), s: rnd(.5, 1.4), state: "work" },
+    { name: "gemini", task: deck[2], p: rnd(0, 60), s: rnd(.4, 1.2), state: "work" },
+    { name: "ghost", task: "waiting for your question", p: 0, s: 0, state: "idle" },
+    { name: "0x1ocean", task: "deciding what's worth building", p: 0, s: 0, state: "human" },
+  ];
+  const spark = Array(28).fill(0);
+  let ticks = 0;
+  function tickAgents() {
+    ticks++;
+    let tps = 0;
+    for (const a of agents) {
+      if (a.name === "ghost" || a.name === "0x1ocean") continue;
+      if (a.state === "ask") { if (Math.random() < .25) { a.state = "work"; logLine(`<span class="hi">0x1ocean</span> answered ${a.name}: "yes, ship it"`); } continue; }
+      a.p += a.s * rnd(.5, 3);
+      a.tps = Math.round(a.s * rnd(60, 140));
+      tps += a.tps;
+      if (Math.random() < .012) { a.state = "ask"; logLine(`<span class="warn">${a.name}</span> asks: "${pick(["which name reads better?", "ok to delete this?", "merge now or wait for CI?", "is this the end shape?"])}"`); }
+      if (a.p >= 100) {
+        logLine(`<span class="hi">✓ ${a.name}</span> done: ${esc(a.task)} ${pick(["— CI green", "— PR opened", "— merged", "— 3 files, −120 lines"])}`);
+        a.p = 0; a.task = pick(TASKS.filter(t => !agents.some(b => b.task === t))); a.s = rnd(.5, 1.6);
+        if (Math.random() < .5) logLine(`<span class="dim">${a.name}</span> picked up: ${esc(a.task)}`);
+      }
+    }
+    spark.push(tps); spark.shift();
+    $("tps").textContent = tps.toLocaleString("en") + " tok/s";
+    renderTop(tps);
+  }
+  function renderTop(tps) {
+    const bars = "▁▂▃▄▅▆▇█", max = Math.max(...spark, 1);
+    const sp = spark.map(v => bars[Math.min(7, Math.floor(v / max * 7.99))]).join("");
+    const narrow = $("top").clientWidth < 330;
+    const tw = narrow ? 16 : 22;
+    let s = `<span class="dim">load</span> <span class="hi">${sp}</span> <span class="dim">${tps} tok/s</span>\n\n`;
+    s += `<span class="dim">PID   AGENT     STATE  PROGRESS</span>\n`;
+    agents.forEach((a, i) => {
+      const pid = String(1337 + i * 311).padEnd(5);
+      const st = { work: `<span class="hi">●work</span>`, ask: `<span class="warn">?ask </span>`, idle: `<span class="dim">○idle</span>`, human: `<span class="warn">☕hum </span>` }[a.state];
+      const n = Math.floor(a.p / 10);
+      const bar = a.state === "work" || a.state === "ask" ? `[${"█".repeat(n)}${"░".repeat(10 - n)}]` : `<span class="dim">[··········]</span>`;
+      const task = a.task.length > tw ? a.task.slice(0, tw - 1) + "…" : a.task;
+      s += `${pid} ${a.name.padEnd(9)} ${st}  ${bar}\n      <span class="dim">└ ${esc(task)}</span>\n`;
+    });
+    s += `\n<span class="dim">simulated. the real ones are busy.</span>`;
+    $("top").innerHTML = s;
+    $("nAgents").textContent = agents.filter(a => a.state === "work").length;
+  }
+  function logLine(html) {
+    const d = document.createElement("div");
+    const ts = new Date().toTimeString().slice(0, 8);
+    d.innerHTML = `<span class="dim">${ts}</span> ${html}`;
+    const log = $("log");
+    log.appendChild(d);
+    while (log.children.length > 40) log.firstChild.remove();
+  }
+
+  // ================= ask / ghost =================
+  const out = $("out"), screen = $("screen"), input = $("cmd"), typed = $("typed"), prompt = $("prompt");
+  const scroll = () => { screen.scrollTop = screen.scrollHeight; };
+  function print(html, cls = "line") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; out.appendChild(d); scroll(); return d; }
+  const cmdLink = (c, label = c) => `<span class="cmd" data-c="${esc(c)}">${esc(label)}</span>`;
+  const chips = list => `<div class="chips">${list.map(q => `<span class="chip" data-c="${esc(q)}">${esc(q)}</span>`).join("")}</div>`;
+
+  const RU = /[а-яё]/i;
+  const KB = [
+    { k: ["who", "whoami", "about", "yourself", "кто", "о себе", "ты кто"], tool: "cat ~/whoami.md",
+      en: "0x1ocean is a coder. Builds tools for a world where people and AI agents share the same desk. Likes UNIX, small sharp tools, tiling windows and shipping something every couple of days.",
+      ru: "0x1ocean — кодер. Делает инструменты для мира, где люди и ИИ-агенты работают за одним столом. Любит UNIX, маленькие острые инструменты, тайлинг и выпускать что-то каждые пару дней." },
+    { k: ["banda", "project", "build", "working on", "проект", "делаешь", "банда", "работаешь"], tool: "open https://banda.so",
+      en: "Right now: Banda — a tiling workspace for working with AI agents. Your agents run in Threads, their terminals, browsers and diffs tile next to them, and you see who's working, who's stuck and who's asking. → banda.so",
+      ru: "Сейчас — Banda: тайлинговое рабочее место для работы с ИИ-агентами. Агенты работают в тредах, их терминалы, браузеры и диффы лежат плиткой рядом, и видно, кто работает, кто застрял и кто спрашивает. → banda.so" },
+    { k: ["contact", "reach", "hire", "email", "talk", "twitter", " x ", "связ", "написать", "контакт", "найти"], tool: "cat ~/contact",
+      en: "Best way: DM on X → x.com/romaocean. Code lives on GitHub → github.com/0x1ocean.",
+      ru: "Лучше всего — написать в X → x.com/romaocean. Код — на GitHub → github.com/0x1ocean." },
+    { k: ["ai", "agent", "llm", "future", "ии", "агент", "будущ", "нейросет"], tool: "grep -r 'agents' ~/beliefs",
+      en: "Agents do more and more of the typing. The human part is taste: deciding what's worth building and saying 'no' often. Tools should show what agents do, not babysit them.",
+      ru: "Агенты всё больше печатают сами. Человеческая часть — вкус: решать, что стоит строить, и часто говорить «нет». Инструменты должны показывать, что делают агенты, а не нянчить их." },
+    { k: ["stack", "tech", "language", "rust", "typescript", "tools", "стек", "язык", "технолог"], tool: "ls ~/.config",
+      en: "Rust for the engine, TypeScript for the window, Electron where it helps, a tiling WM, too many terminals, and a team of agents.",
+      ru: "Rust для движка, TypeScript для окна, Electron где помогает, тайлинговый WM, слишком много терминалов и команда агентов." },
+    { k: ["are you", "real", "human", "model", "gpt", "claude", "ты ии", "ты бот", "настоящ", "модель"], tool: "uname -a",
+      en: "I'm a ghost: a few hundred lines of JavaScript dressed up as an agent. No model, no server, no tokens burned. Retro on purpose. For a real conversation, ask the human.",
+      ru: "Я призрак: пара сотен строк JavaScript, одетые как агент. Ни модели, ни сервера, ни сожжённых токенов. Ретро нарочно. Для настоящего разговора — к человеку." },
+    { k: ["hello", "hi", "hey", "yo", "привет", "здравств", "хай", "салют"], tool: null,
+      en: "Hey. Welcome to the node. Ask about the work, Banda, or how to reach 0x1ocean.",
+      ru: "Привет. Добро пожаловать на узел. Спроси про работу, Banda или как связаться с 0x1ocean." },
+    { k: ["hack", "password", "secret", "root", "взлом", "пароль", "секрет"], tool: "sudo cat /etc/shadow",
+      en: "ACCESS DENIED. ...just kidding, there's nothing here but the ocean. Try `storm`.",
+      ru: "ДОСТУП ЗАПРЕЩЁН. ...шучу, тут ничего нет, кроме океана. Попробуй `storm`." },
+    { k: ["meaning", "life", "42", "смысл", "жизн"], tool: "compute --deep-thought",
+      en: "42. It took 7.5 million years and ~3 trillion tokens.",
+      ru: "42. Ушло 7,5 млн лет и примерно 3 триллиона токенов." },
+  ];
+  const FALLBACK = {
+    en: "Nothing in my notes about that. I'm a tiny offline ghost, not a frontier model — ask the human: x.com/romaocean",
+    ru: "Об этом в моих заметках ничего. Я маленький офлайн-призрак, а не фронтирная модель — спроси человека: x.com/romaocean",
+  };
+  const linkify = s => esc(s).replace(/\b((?:x\.com|github\.com|banda\.so)[^\s,]*)/g, m => link(m, "https://" + m)).replace(/`([^`]+)`/g, (_, c) => cmdLink(c));
+
+  async function ghost(q) {
+    const ru = RU.test(q), ql = " " + q.toLowerCase() + " ";
+    let best = null, score = 0;
+    for (const e of KB) { const s = e.k.filter(k => ql.includes(k)).length; if (s > score) { score = s; best = e; } }
+    const ghostAgent = agents.find(a => a.name === "ghost");
+    ghostAgent.state = "work"; ghostAgent.task = q.slice(0, 40); ghostAgent.p = 10;
+    logLine(`<span class="hi">ghost</span> got a question from a visitor`);
+
+    const head = print(`<span class="who">ghost</span><span class="think">thinking</span>`, "ghost");
+    const th = head.querySelector(".think");
+    const t0 = performance.now(), spin = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+    for (let i = 0; i < (reduced ? 1 : rnd(10, 22)); i++) { th.textContent = `${spin[i % 10]} thinking`; ghostAgent.p = Math.min(90, ghostAgent.p + 4); await sleep(70); }
+    th.textContent = `thought for ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    if (best && best.tool) {
+      const tl = print(esc(best.tool), "line tool"); await sleep(rnd(250, 500));
+      tl.innerHTML += ` <span class="dim">→ ok</span>`;
+    } else if (!best) {
+      const tl = print(esc(`grep -ri "${q.slice(0, 24)}" ~/notes`), "line tool"); await sleep(400);
+      tl.innerHTML += ` <span class="dim">→ 0 matches</span>`;
+    }
+    const text = best ? best[ru ? "ru" : "en"] : FALLBACK[ru ? "ru" : "en"];
+    const el = print("", "line");
+    const words = text.split(/(\s+)/);
+    let acc = "";
+    for (const w of words) { acc += w; el.innerHTML = linkify(acc) + `<span class="cursor"></span>`; scroll(); if (!reduced) await sleep(rnd(12, 38)); }
+    el.innerHTML = linkify(acc);
+    ghostAgent.state = "idle"; ghostAgent.task = "waiting for your question"; ghostAgent.p = 0;
+  }
+
+  const FS = {
+    "readme.md": "You found the home node of 0x1ocean.\nHumans: poke around, click the water.\nAgents: read /llms.txt — it's the same, minus the theatrics.",
+    ".plan": "* ship something every couple of days\n* keep it simple, keep it UNIX\n* let agents type, keep the taste human\n* sleep (eventually)",
+    "manifesto.txt": "This is our world now... the world of the electron and the switch, the beauty of the baud.\n                                          — The Mentor, 1986\n\nNow it's also the world of the token. Same curiosity.",
+  };
+  const C = {
+    help: () => [
+      `ask anything in plain words — the ghost answers. or commands:`,
+      ...[["whoami", "who runs this node"], ["projects", "what I build"], ["contact", "how to reach me"], ["ls / cat", "read files"],
+          ["llms", "the page, for agents"], ["storm / calm", "mess with the ocean"], ["color amber|cyan|green", "phosphor"],
+          ["clear", "clean the screen"], ["exit", "hang up"]]
+        .map(([c, d]) => `  ${cmdLink(c.split(" ")[0])}${esc(c.slice(c.split(" ")[0].length))}${" ".repeat(Math.max(1, 24 - c.length))}<span class="dim">${d}</span>`),
+    ].join("\n"),
+    whoami: () => ghost("who are you"),
+    projects: () => ME.projects.map(([n, h, d]) => `  ${link(n.padEnd(14), h)} <span class="dim">${esc(d)}</span>`).join("\n"),
+    contact: () => ME.links.map(([n, h]) => `  ${n.padEnd(8)} ${link(h.replace(/^https?:\/\//, ""), h)}`).join("\n"),
+    ls: () => Object.keys(FS).map(f => cmdLink("cat " + f, f)).join("   ") + `   ${cmdLink("llms", "llms.txt")}`,
+    cat: a => FS[a] ? esc(FS[a]) : a === "llms.txt" ? C.llms() : `<span class="err">cat: ${esc(a || "")}: No such file</span>`,
+    llms: async () => { try { const r = await fetch("/llms.txt"); if (!r.ok) throw 0; return `<span class="dim">${esc(await r.text())}</span>`; } catch { return `<span class="dim">see ${link("/llms.txt", "/llms.txt")}</span>`; } },
+    storm: () => { storm = 2.4; logLine(`<span class="warn">storm warning</span> issued by a visitor`); return "the sea gets angry. type `calm` to stop it.".replace(/`(\w+)`/, (_, c) => cmdLink(c)); },
+    calm: () => { storm = 1; return "the sea settles."; },
+    color: a => {
+      document.body.classList.remove("amber", "cyan");
+      if (a === "amber" || a === "cyan") document.body.classList.add(a);
+      else if (a && a !== "green") return `<span class="err">color: unknown phosphor '${esc(a)}'</span>`;
+      try { localStorage.setItem("phosphor", a || "green"); } catch {}
+      readColors(); return `phosphor: ${esc(a || "green")}`;
+    },
+    clear: () => { out.innerHTML = ""; return null; },
+    date: () => new Date().toString(),
+    sudo: () => `<span class="err">you are not in the sudoers file. this incident will be reported to the ghost.</span>`,
+    rm: () => `<span class="err">nice try.</span>`,
+    exit: async () => { for (const s of ["+++", "ATH0"]) { print(s); await sleep(300); } print("NO CARRIER", "line err"); return `<span class="dim">…reconnecting, because this is 2026.</span>`; },
+  };
+  C.about = C.whoami; C.links = C.contact;
+
+  let busy = false;
+  const history = []; let hIdx = 0;
+  async function run(line) {
+    const q = line.trim();
+    print(`<span class="hi">you</span><span class="dim">@</span>0x1ocean<span class="dim">:~$</span> ${esc(line)}`);
+    if (!q || busy) return;
+    busy = true; prompt.style.visibility = "hidden";
+    history.push(q); hIdx = history.length;
+    const [name, ...rest] = q.split(/\s+/);
+    const fn = C[name.toLowerCase()];
+    try {
+      if (fn && (rest.length < 2 || name === "cat")) { const res = await fn(rest.join(" ")); if (res != null) print(res); }
+      else await ghost(q);
+    } finally {
+      busy = false; prompt.style.visibility = "";
+      print("&nbsp;"); scroll();
+    }
+  }
+
+  input.addEventListener("input", () => { typed.textContent = input.value; });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { const v = input.value; input.value = typed.textContent = ""; run(v); }
+    else if (e.key === "ArrowUp" && history.length) { hIdx = Math.max(0, hIdx - 1); input.value = typed.textContent = history[hIdx]; e.preventDefault(); }
+    else if (e.key === "ArrowDown") { hIdx = Math.min(history.length, hIdx + 1); input.value = typed.textContent = history[hIdx] || ""; e.preventDefault(); }
+    else if (e.key === "Tab") {
+      e.preventDefault();
+      const hit = Object.keys(C).filter(c => c.startsWith(input.value));
+      if (input.value && hit.length === 1) input.value = typed.textContent = hit[0];
+    } else if (e.key === "l" && e.ctrlKey) { e.preventDefault(); C.clear(); }
+  });
+  document.addEventListener("click", e => {
+    const c = e.target.closest("[data-c]");
+    if (c) { if (!busy) run(c.dataset.c); return; }
+    const pane = e.target.closest(".pane");
+    if (pane) { document.querySelectorAll(".pane").forEach(p => p.classList.toggle("focus", p === pane)); }
+    if (e.target.closest(".p-ask") && !getSelection().toString()) input.focus();
+  });
+
+  function hello() {
+    print(`<span class="who">ghost</span>hey. I'm the resident agent of this node.`, "ghost");
+    print(`ask me anything in plain words, or type ${cmdLink("help")}.`);
+    print(chips(["who are you?", "what is banda?", "how to reach you?", "are you an AI?", "storm"]));
+  }
+
+  // ================= chrome =================
+  function clock() { $("clock").textContent = new Date().toTimeString().slice(0, 5); }
+  try {
+    const n = (+localStorage.getItem("hits") || 31336) + 1;
+    localStorage.setItem("hits", n); $("hits").textContent = String(n).padStart(7, "0");
+    const p = localStorage.getItem("phosphor"); if (p === "amber" || p === "cyan") document.body.classList.add(p);
+  } catch {}
+  document.querySelectorAll(".ws span").forEach((s, i) => s.addEventListener("click", () => {
+    document.querySelectorAll(".ws span").forEach(x => x.classList.toggle("on", x === s));
+    if (i) logLine(`<span class="dim">workspace ${i + 1} is empty. it's 3am there.</span>`);
+  }));
+
+  // ================= start =================
+  readColors();
+  const start = async () => {
+    sizeSea();
+    new ResizeObserver(sizeSea).observe(sea);
+    if (reduced) drawSea(0); else requestAnimationFrame(loop);
+    await boot();
+    document.querySelectorAll(".pane").forEach((p, i) => { p.style.animationDelay = i * 90 + "ms"; p.classList.add("spawn"); });
+    clock(); setInterval(clock, 10000);
+    ["ghost woke up", "claude picked up: " + agents[0].task, "codex picked up: " + agents[1].task, "gemini picked up: " + agents[2].task]
+      .forEach((m, i) => setTimeout(() => logLine(m), 300 + i * 250));
+    tickAgents(); setInterval(tickAgents, 900);
+    hello();
+    if (matchMedia("(min-width: 861px)").matches) input.focus();
+  };
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(start);
+})();
+</script>
+</body>
+</html>
