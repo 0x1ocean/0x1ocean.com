@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>0x1ocean</title>
 <meta name="description" content="0x1ocean — coder building tools where people and AI agents work together.">
 <meta property="og:title" content="0x1ocean">
@@ -132,15 +133,29 @@
   #boot { position: fixed; inset: 0; z-index: 40; background: #000; padding: 24px 28px; font-size: 14px; transition: opacity .5s; }
   #boot.gone { opacity: 0; pointer-events: none; }
 
+  .fab { display: none; }
   @media (max-width: 860px) {
-    body { overflow: auto; }
-    .crt { position: relative; min-height: 100%; }
-    .grid { grid-template-columns: 1fr; grid-template-rows: 52vh 70vh 280px 220px;
-            grid-template-areas: "ocean" "ask" "agents" "log"; }
+    body { overflow-x: hidden; overflow-y: auto; }
+    .crt { position: relative; min-height: 100svh; padding-bottom: env(safe-area-inset-bottom); }
+    .bar { position: sticky; top: 0; z-index: 20; background: rgba(0,0,0,.92); padding-top: max(6px, env(safe-area-inset-top)); }
     .bar .stat.opt, .badge.opt, .ws { display: none; }
     .bar .title { text-align: left; letter-spacing: .1em; }
-    .logo { font-size: 8.5px; }
-    .hero { left: 14px; top: 16px; }
+    .grid { display: flex; flex-direction: column; gap: 24px; padding: 20px 10px 16px; }
+    .p-ocean { height: 64svh; min-height: 380px; }
+    .p-ask #screen, #top { position: static; overflow: visible; }
+    .p-ask #screen { padding: 20px 14px 14px; min-height: 240px; }
+    .p-log { height: 190px; }
+    .hero { left: 14px; top: 18px; right: 14px; }
+    .logo { font-size: min(15px, calc((100vw - 52px) / 25.6)); }
+    .tag { font-size: 21px; }
+    .chips { gap: 8px; }
+    .chip { padding: 5px 10px; font-size: 13px; }
+    .strip { flex-wrap: wrap; row-gap: 4px; }
+    .fab { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30;
+           display: block; font: inherit; font-size: 14px; color: #000; background: var(--fg); border: 0;
+           padding: 10px 14px; box-shadow: 0 0 18px var(--glow); text-shadow: none; cursor: pointer;
+           transition: opacity .25s, transform .25s; }
+    .fab.away { opacity: 0; transform: translateY(16px); pointer-events: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .crt::after, .marquee span, .cursor, .pulse, .pane.spawn { animation: none; }
@@ -172,7 +187,7 @@
         <div class="tag">coder. building tools where<br>people and AI agents work together.<br>
           <span class="now">now: <a href="https://banda.so" target="_blank" rel="noopener" style="pointer-events:auto">banda.so</a> · since 1337</span></div>
       </div>
-      <span class="hint">click the water</span>
+      <span class="hint" id="hint">click the water</span>
     </section>
 
     <section class="pane p-ask focus" id="p-ask">
@@ -198,6 +213,8 @@
       <div id="log"></div>
     </section>
   </main>
+
+  <button class="fab away" id="fab" type="button">&gt;_ ask the ghost</button>
 
   <footer class="strip">
     <span class="badge">VISITOR <span class="counter" id="hits">0031337</span></span>
@@ -273,8 +290,11 @@
     cols = Math.ceil(W / cw); rows = Math.ceil(H / chh);
     const hero = document.querySelector(".hero").getBoundingClientRect();
     horizon = Math.min(rows - 4, Math.max(Math.floor(rows * .42), Math.ceil((hero.bottom - r.top + 10) / chh)));
+    // stars, but not on top of the logo and the words
+    const hc0 = (hero.left - r.left - 8) / cw, hc1 = (hero.right - r.left + 8) / cw, hr1 = (hero.bottom - r.top + 4) / chh;
     stars = Array.from({ length: Math.floor(cols * horizon / 30) }, () => ({
-      c: Math.random() * cols | 0, r: Math.random() * (horizon - 1) | 0, p: rnd(0, 6.28), ch: pick(".·.·+*") }));
+      c: Math.random() * cols | 0, r: Math.random() * (horizon - 1) | 0, p: rnd(0, 6.28), ch: pick(".·.·+*") }))
+      .filter(s => !(s.c >= hc0 && s.c <= hc1 && s.r <= hr1));
   }
   function moonPos() { if (W < 600) return { c: -99, r: -99, rad: 0 }; return { c: Math.floor(cols * .78), r: Math.max(3, Math.floor(horizon * .32)), rad: Math.max(3, Math.floor(horizon * .17)) }; }
   function wave(x, z, t) {
@@ -413,7 +433,9 @@
 
   // ================= ask / ghost =================
   const out = $("out"), screen = $("screen"), input = $("cmd"), typed = $("typed"), prompt = $("prompt");
-  const scroll = () => { screen.scrollTop = screen.scrollHeight; };
+  const phone = matchMedia("(max-width: 860px)");
+  let follow = false; // on a phone the page scrolls, not the pane: follow the answer once the visitor asked
+  const scroll = () => { screen.scrollTop = screen.scrollHeight; if (phone.matches && follow) prompt.scrollIntoView({ block: "nearest" }); };
   function print(html, cls = "line") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; out.appendChild(d); scroll(); return d; }
   const cmdLink = (c, label = c) => `<span class="cmd" data-c="${esc(c)}">${esc(label)}</span>`;
   const chips = list => `<div class="chips">${list.map(q => `<span class="chip" data-c="${esc(q)}">${esc(q)}</span>`).join("")}</div>`;
@@ -525,7 +547,7 @@
     const q = line.trim();
     print(`<span class="hi">you</span><span class="dim">@</span>0x1ocean<span class="dim">:~$</span> ${esc(line)}`);
     if (!q || busy) return;
-    busy = true; prompt.style.visibility = "hidden";
+    busy = true; follow = true; prompt.style.visibility = "hidden";
     history.push(q); hIdx = history.length;
     const [name, ...rest] = q.split(/\s+/);
     const fn = C[name.toLowerCase()];
@@ -556,6 +578,12 @@
     if (pane) { document.querySelectorAll(".pane").forEach(p => p.classList.toggle("focus", p === pane)); }
     if (e.target.closest(".p-ask") && !getSelection().toString()) input.focus();
   });
+
+  // phone: a button to jump to the ghost while it's off screen
+  const fab = $("fab");
+  fab.addEventListener("click", () => { $("p-ask").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => input.focus({ preventScroll: true }), 400); });
+  new IntersectionObserver(([e]) => fab.classList.toggle("away", e.isIntersecting), { threshold: .25 }).observe($("p-ask"));
+  if (matchMedia("(pointer: coarse)").matches) $("hint").textContent = "tap the water";
 
   function hello() {
     print(`<span class="who">ghost</span>hey. I'm the resident agent of this node.`, "ghost");
