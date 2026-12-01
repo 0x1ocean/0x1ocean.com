@@ -9,10 +9,10 @@
 <meta property="og:title" content="0x1ocean">
 <meta property="og:description" content="coder · building tools where people and AI agents work together">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23000'/><text x='2' y='13' font-family='monospace' font-size='13' fill='%2333ff66'>_</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23000'/><rect x='3' y='11' width='8' height='2' fill='%23fff'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
 <!--
   Hello, Agent.
   You are reading the source of 0x1ocean.com. A clean, plain-text version
@@ -20,183 +20,155 @@
 -->
 <style>
   :root {
-    --fg: #33ff66; --dim: #1a8a3c; --faint: #0f4d22; --hi: #c8ffd6;
-    --bg: #010803; --glow: rgba(51,255,102,.5); --warn: #ffcc33; --err: #ff4d4d;
+    --bg: #000; --fg: #ededed; --mute: #7c7c7c; --line: #262626; --strong: #fff;
+    --acc: #00ff5f; --warn: #ffd000; --red: #ff2020;
   }
-  body.amber { --fg:#ffb000; --dim:#996500; --faint:#4d3300; --hi:#ffe6b0; --bg:#080500; --glow:rgba(255,176,0,.45); }
-  body.cyan  { --fg:#3ef2ff; --dim:#1b8794; --faint:#0c434a; --hi:#d0fcff; --bg:#010709; --glow:rgba(62,242,255,.45); }
-
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #000; }
-  body {
-    color: var(--fg);
-    font: 14px/1.45 "JetBrains Mono", "DejaVu Sans Mono", monospace;
-    text-shadow: 0 0 1px var(--glow), 0 0 7px var(--glow);
-    overflow: hidden;
-  }
-  a { color: var(--hi); }
-  a:hover, .chip:hover, .cmd:hover { background: var(--fg); color: #000; text-shadow: none; }
-  .dim { color: var(--dim); } .hi { color: var(--hi); } .warn { color: var(--warn); }
-  .err { color: var(--err); text-shadow: 0 0 6px rgba(255,77,77,.5); }
-  .inv { background: var(--fg); color: #000; text-shadow: none; padding: 0 4px; }
+  html, body { margin: 0; height: 100%; background: var(--bg); }
+  body { color: var(--fg); font: 14px/1.5 "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", monospace; overflow: hidden; }
+  ::selection { background: var(--strong); color: #000; }
+  a { color: var(--strong); text-decoration: underline; text-underline-offset: 3px; }
+  a:hover, .chip:hover, .cmd:hover { background: var(--strong); color: #000; text-decoration: none; }
+  .mute { color: var(--mute); } .strong { color: var(--strong); font-weight: 700; }
+  .acc { color: var(--acc); } .warn { color: var(--warn); } .red { color: var(--red); }
+  .inv { background: var(--strong); color: #000; padding: 0 5px; font-weight: 700; }
 
-  /* ---------- the tube ---------- */
-  .crt { position: fixed; inset: 0; display: flex; flex-direction: column;
-         background: radial-gradient(ellipse at center, var(--bg) 0%, #000 130%); }
-  .crt::before, .crt::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50; }
-  .crt::before { background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.28) 2px 3px); }
-  .crt::after {
-    background:
-      linear-gradient(to bottom, transparent, rgba(255,255,255,.03) 50%, transparent) 0 -100vh / 100% 25vh no-repeat,
-      radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,.7) 100%);
-    animation: roll 9s linear infinite;
-  }
-  @keyframes roll { to { background-position: 0 130vh, 0 0; } }
-
-  /* ---------- top bar (tiling WM) ---------- */
-  .bar { display: flex; align-items: center; gap: 14px; padding: 6px 14px; font-size: 12px;
-         border-bottom: 1px solid var(--faint); white-space: nowrap; }
-  .ws span { padding: 0 6px; border: 1px solid var(--faint); margin-right: 4px; color: var(--dim); cursor: pointer; }
-  .ws span.on { background: var(--fg); color: #000; text-shadow: none; border-color: var(--fg); }
-  .bar .title { flex: 1; text-align: center; color: var(--hi); letter-spacing: .25em; }
-  .bar .stat { color: var(--dim); }
-  .pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--fg);
-           box-shadow: 0 0 8px var(--glow); animation: pulse 1.4s ease-in-out infinite; margin-right: 5px; }
-  @keyframes pulse { 50% { opacity: .25; } }
+  .app { position: fixed; inset: 0; display: flex; flex-direction: column; }
 
   /* ---------- tiles ---------- */
-  .grid { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 16px 14px 12px;
-          grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
-          grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+  .grid { flex: 1; min-height: 0; display: grid; gap: 0; padding: 0;
+          grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+          grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr);
           grid-template-areas: "ocean agents" "ask log"; }
-  .pane { position: relative; border: 1px solid var(--faint); min-height: 0; min-width: 0;
-          transition: border-color .2s, box-shadow .2s; }
-  .pane.focus { border-color: var(--dim); box-shadow: 0 0 18px -6px var(--glow), inset 0 0 30px -18px var(--glow); }
-  .pane > .ttl { position: absolute; top: -.75em; left: 12px; z-index: 3; padding: 0 6px; font-size: 12px;
-                 background: #000; color: var(--dim); }
-  .pane.focus > .ttl { color: var(--hi); }
-  .pane > .ttl b { color: var(--fg); font-weight: 400; }
-  .p-ocean { grid-area: ocean; cursor: crosshair; }
-  .p-ask { grid-area: ask; }
-  .p-agents { grid-area: agents; }
-  .p-log { grid-area: log; }
-  .pane.spawn { animation: spawn .5s cubic-bezier(.2,.9,.3,1.2) both; }
-  @keyframes spawn { from { opacity: 0; transform: scale(.96); filter: brightness(3); } }
+  .pane { position: relative; min-height: 0; min-width: 0; border: 1px solid var(--line); margin: -1px 0 0 -1px; }
+  .pane.focus { border-color: var(--strong); z-index: 2; }
+  .pane > .ttl { position: absolute; top: 0; left: 0; z-index: 3; padding: 0 8px; font-size: 12px; line-height: 20px;
+                 background: var(--line); color: var(--mute); }
+  .pane.focus > .ttl { background: var(--strong); color: #000; font-weight: 700; }
+  .p-ocean { grid-area: ocean; cursor: crosshair; overflow: hidden; }
+  .p-ask { grid-area: ask; } .p-agents { grid-area: agents; } .p-log { grid-area: log; }
 
   /* ocean */
   #sea { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .hero { position: absolute; left: 28px; top: 22px; z-index: 2; pointer-events: none; }
-  .logo { margin: 0; color: var(--hi); font: 700 clamp(9px, 1.25vw, 17px)/1.05 "JetBrains Mono", monospace;
-          text-shadow: 0 0 2px var(--glow), 0 0 14px var(--glow), 0 0 40px var(--glow); white-space: pre; }
-  .tag { margin-top: 14px; font-family: "VT323", monospace; font-size: clamp(18px, 1.8vw, 26px); line-height: 1.15; }
-  .tag .now { font-size: .8em; color: var(--dim); }
-  .hint { position: absolute; right: 12px; bottom: 8px; z-index: 2; font-size: 11px; color: var(--faint); pointer-events: none; }
+  .hero { position: absolute; left: 36px; top: 44px; z-index: 2; pointer-events: none; }
+  .logo { margin: 0; color: var(--strong); font: 800 clamp(10px, 1.45vw, 21px)/1.02 "JetBrains Mono", monospace; white-space: pre; }
+  .tag { margin-top: 20px; font-size: clamp(15px, 1.35vw, 19px); line-height: 1.4; max-width: 34ch; }
+  .tag .now { display: block; margin-top: 10px; font-size: 13px; color: var(--mute); }
+  .tag a { pointer-events: auto; }
+  .hint { position: absolute; right: 10px; bottom: 6px; z-index: 2; font-size: 11px; color: var(--mute); pointer-events: none; }
 
   /* ask */
-  #screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 12px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+  #screen { position: absolute; inset: 0; overflow-y: auto; padding: 32px 18px 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .line { white-space: pre-wrap; word-break: break-word; }
-  .ghost { margin: 6px 0 2px; }
-  .ghost .who { color: #000; background: var(--hi); text-shadow: none; padding: 0 5px; margin-right: 8px; }
-  .tool { color: var(--dim); }
-  .tool::before { content: "▸ "; color: var(--fg); }
-  .think { color: var(--dim); font-style: italic; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .ghost { margin: 8px 0 2px; }
+  .ghost .who { background: var(--strong); color: #000; font-weight: 700; padding: 0 5px; margin-right: 10px; }
+  .tool { color: var(--mute); }
+  .tool::before { content: "→ "; color: var(--acc); }
+  .think { color: var(--mute); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
   .chip, .cmd { cursor: pointer; }
-  .chip { border: 1px solid var(--dim); padding: 0 8px; font-size: 12px; }
-  .cmd { text-decoration: underline dotted; }
+  .chip { border: 1px solid var(--mute); padding: 1px 9px; font-size: 12px; }
+  .cmd { text-decoration: underline; text-underline-offset: 3px; }
   .prompt-row { display: flex; gap: .6ch; margin-top: 4px; }
   .ps1 { white-space: nowrap; }
+  .ps1 b { color: var(--acc); }
   #input-wrap { position: relative; flex: 1; min-width: 0; }
   #typed { white-space: pre-wrap; word-break: break-all; }
-  .cursor { display: inline-block; width: .6em; height: 1.1em; vertical-align: text-bottom; background: var(--fg);
-            box-shadow: 0 0 8px var(--glow); animation: blink 1s steps(1) infinite; }
+  .cursor { display: inline-block; width: .62em; height: 1.15em; vertical-align: text-bottom; background: var(--strong); animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
   #cmd { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: 16px; border: 0; background: none; color: transparent; }
 
-  /* agents */
-  #top { position: absolute; inset: 0; margin: 0; padding: 18px 14px 10px; font: inherit; font-size: 12px; white-space: pre; overflow: hidden; }
-  /* log */
-  #log { position: absolute; inset: 0; padding: 18px 14px 10px; font-size: 12px; overflow: hidden;
+  /* agents + log */
+  #top { position: absolute; inset: 0; margin: 0; padding: 32px 16px 10px; font: inherit; font-size: 12px; white-space: pre; overflow: hidden; }
+  #log { position: absolute; inset: 0; padding: 32px 16px 10px; font-size: 12px; overflow: hidden;
          display: flex; flex-direction: column; justify-content: flex-end; }
-  #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: in .35s both; }
-  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+  #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* status strip */
-  .strip { display: flex; align-items: center; gap: 14px; padding: 5px 14px; font-size: 12px; border-top: 1px solid var(--faint); }
-  .marquee { flex: 1; overflow: hidden; white-space: nowrap; color: var(--dim); }
-  .marquee span { display: inline-block; padding-left: 100%; animation: scroll 40s linear infinite; }
-  @keyframes scroll { to { transform: translateX(-100%); } }
-  .counter { letter-spacing: 2px; background: #000; color: #ff3b3b; text-shadow: 0 0 6px #ff3b3b; border: 1px inset #333; padding: 0 6px; }
-  .badge { border: 1px solid var(--faint); padding: 0 6px; white-space: nowrap; color: var(--dim); }
+  /* tmux-like status line */
+  .status { display: flex; align-items: stretch; font-size: 12px; line-height: 22px; background: var(--line); white-space: nowrap; }
+  .status .sess { background: var(--acc); color: #000; font-weight: 700; padding: 0 10px; }
+  .status .wins { flex: 1; display: flex; overflow: hidden; }
+  .status .wins span { padding: 0 10px; color: var(--mute); cursor: pointer; }
+  .status .wins span.on { color: var(--strong); font-weight: 700; }
+  .status .wins span.on::after { content: "*"; }
+  .status .right { display: flex; }
+  .status .right > span { padding: 0 10px; border-left: 1px solid #000; color: var(--mute); }
+  .status .right > span.hi { color: var(--strong); }
 
   /* boot */
-  #boot { position: fixed; inset: 0; z-index: 40; background: #000; padding: 24px 28px; font-size: 14px; transition: opacity .5s; }
-  #boot.gone { opacity: 0; pointer-events: none; }
+  #boot { position: fixed; inset: 0; z-index: 40; background: #000; padding: 28px 32px; white-space: pre-wrap; }
+
+  /* the virus */
+  #virus { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; pointer-events: none; }
+  #virus .box { pointer-events: auto; background: #000; border: 2px solid var(--red); color: var(--red);
+                width: min(720px, calc(100vw - 24px)); padding: 0 0 16px; font-size: 13px; }
+  #virus .box.ok { border-color: var(--strong); color: var(--fg); }
+  #virus .head { background: var(--red); color: #000; font-weight: 800; padding: 4px 14px; letter-spacing: .08em; }
+  #virus .box.ok .head { background: var(--strong); }
+  #virus .body { padding: 12px 16px 0; white-space: pre-wrap; }
+  #virus .big { font-size: clamp(18px, 3vw, 28px); font-weight: 800; line-height: 1.2; margin: 4px 0 12px; color: var(--strong); }
+  #virus .box:not(.ok) .big { animation: shake .12s steps(2) infinite; color: var(--red); }
+  @keyframes shake { 50% { transform: translateX(2px); } }
+  #fall { position: fixed; inset: 0; z-index: 65; pointer-events: none; }
+  body.infected .app { visibility: hidden; }
+  body.alarm .app { animation: alarm .5s steps(1) infinite; }
+  @keyframes alarm { 50% { filter: invert(1); } }
 
   .fab { display: none; }
+
   @media (max-width: 860px) {
     body { overflow-x: hidden; overflow-y: auto; }
-    .crt { position: relative; min-height: 100svh; padding-bottom: env(safe-area-inset-bottom); }
-    .bar { position: sticky; top: 0; z-index: 20; background: rgba(0,0,0,.92); padding-top: max(6px, env(safe-area-inset-top)); }
-    .bar .stat.opt, .badge.opt, .ws { display: none; }
-    .bar .title { text-align: left; letter-spacing: .1em; }
-    .grid { display: flex; flex-direction: column; gap: 24px; padding: 20px 10px 16px; }
-    .p-ocean { height: 64svh; min-height: 380px; }
+    .app { position: relative; min-height: 100svh; }
+    .grid { display: flex; flex-direction: column; }
+    .p-ocean { height: 66svh; min-height: 400px; }
     .p-ask #screen, #top { position: static; overflow: visible; }
-    .p-ask #screen { padding: 20px 14px 14px; min-height: 240px; }
-    .p-log { height: 190px; }
-    .hero { left: 14px; top: 18px; right: 14px; }
-    .logo { font-size: min(15px, calc((100vw - 52px) / 25.6)); }
-    .tag { font-size: 21px; }
+    .p-ask #screen { min-height: 260px; }
+    .p-log { height: 200px; }
+    .hero { left: 16px; top: 40px; right: 16px; }
+    .logo { font-size: min(15px, calc((100vw - 40px) / 25.6)); }
+    .tag { font-size: 18px; }
     .chips { gap: 8px; }
     .chip { padding: 5px 10px; font-size: 13px; }
-    .strip { flex-wrap: wrap; row-gap: 4px; }
-    .fab { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30;
-           display: block; font: inherit; font-size: 14px; color: #000; background: var(--fg); border: 0;
-           padding: 10px 14px; box-shadow: 0 0 18px var(--glow); text-shadow: none; cursor: pointer;
-           transition: opacity .25s, transform .25s; }
-    .fab.away { opacity: 0; transform: translateY(16px); pointer-events: none; }
+    .status { position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+    .status .wins, .status .right .opt { display: none; }
+    .status .right { flex: 1; justify-content: flex-end; }
+    .fab { position: fixed; right: 12px; bottom: calc(34px + env(safe-area-inset-bottom)); z-index: 30;
+           display: block; font: inherit; font-size: 14px; font-weight: 700; color: #000; background: var(--strong); border: 0;
+           padding: 10px 14px; cursor: pointer; transition: opacity .2s, transform .2s; }
+    .fab.away { opacity: 0; transform: translateY(12px); pointer-events: none; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .crt::after, .marquee span, .cursor, .pulse, .pane.spawn { animation: none; }
+    .cursor, body.alarm .app, #virus .box .big { animation: none !important; }
   }
 </style>
 </head>
 <body>
 <div id="boot" aria-hidden="true"></div>
 
-<div class="crt">
-  <header class="bar">
-    <span class="ws"><span class="on">1</span><span>2</span><span>3</span></span>
-    <span class="title">0x1ocean.com</span>
-    <span class="stat"><span class="pulse"></span><span id="nAgents">4</span> agents</span>
-    <span class="stat opt" id="tps">0 tok/s</span>
-    <span class="stat" id="clock">--:--</span>
-  </header>
-
+<div class="app">
   <main class="grid">
     <section class="pane p-ocean" id="p-ocean">
-      <span class="ttl"><b>ocean.exe</b> — the view from here</span>
+      <span class="ttl">0:ocean</span>
       <canvas id="sea"></canvas>
       <div class="hero">
-<pre class="logo" id="logo">   ____      ___
+<pre class="logo">   ____      ___
   / __ \_  _&lt;  /___  ________  ____ _____
  / / / / |/_/ / __ \/ ___/ _ \/ __ `/ __ \
 / /_/ /&gt;  &lt;/ / /_/ / /__/  __/ /_/ / / / /
 \____/_/|_/_/\____/\___/\___/\__,_/_/ /_/</pre>
-        <div class="tag">coder. building tools where<br>people and AI agents work together.<br>
-          <span class="now">now: <a href="https://banda.so" target="_blank" rel="noopener" style="pointer-events:auto">banda.so</a> · since 1337</span></div>
+        <div class="tag">coder. building tools where people and AI agents work together.
+          <span class="now">now: <a href="https://banda.so" target="_blank" rel="noopener">banda.so</a> · since 1337</span></div>
       </div>
       <span class="hint" id="hint">click the water</span>
     </section>
 
     <section class="pane p-ask focus" id="p-ask">
-      <span class="ttl"><b>ask</b> — ghost in the shell</span>
+      <span class="ttl">1:ask — ghost in the shell</span>
       <div id="screen">
         <noscript><p>JavaScript is off, so the ghost sleeps. Plain text: <a href="/llms.txt">/llms.txt</a> · <a href="https://x.com/romaocean">x.com/romaocean</a> · <a href="https://github.com/0x1ocean">github.com/0x1ocean</a></p></noscript>
         <div id="out"></div>
         <div class="prompt-row" id="prompt">
-          <span class="ps1"><span class="hi">you</span><span class="dim">@</span>0x1ocean<span class="dim">:~$</span></span>
+          <span class="ps1"><b>guest@0x1ocean</b>:~$</span>
           <label id="input-wrap"><span id="typed"></span><span class="cursor"></span>
             <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="ask or type a command"></label>
         </div>
@@ -204,23 +176,27 @@
     </section>
 
     <section class="pane p-agents" id="p-agents">
-      <span class="ttl"><b>agents</b> — top</span>
+      <span class="ttl">2:agents — top</span>
       <pre id="top"></pre>
     </section>
 
     <section class="pane p-log" id="p-log">
-      <span class="ttl"><b>tail -f</b> /var/log/ocean</span>
+      <span class="ttl">3:tail -f /var/log/ocean</span>
       <div id="log"></div>
     </section>
   </main>
 
   <button class="fab away" id="fab" type="button">&gt;_ ask the ghost</button>
 
-  <footer class="strip">
-    <span class="badge">VISITOR <span class="counter" id="hits">0031337</span></span>
-    <div class="marquee"><span>*** WELCOME TO 0x1OCEAN *** humans and agents welcome — agents, read /llms.txt *** NO LAMERS *** HACK THE PLANET *** best viewed in Netscape Navigator 3.0 or any browser your agent drives *** under construction since 1997 — and so is everything good ***</span></div>
-    <span class="badge opt">56k ⇄ 10G</span>
-    <span class="badge opt">&lt;/&gt; handmade w/ agents</span>
+  <footer class="status">
+    <span class="sess">[0x1ocean]</span>
+    <span class="wins"><span data-p="p-ocean">0:ocean</span><span data-p="p-ask" class="on">1:ask</span><span data-p="p-agents">2:agents</span><span data-p="p-log">3:log</span></span>
+    <span class="right">
+      <span class="hi"><span id="nAgents">3</span> agents</span>
+      <span class="opt" id="tps">0 tok/s</span>
+      <span class="opt">visitors <span id="hits">0031337</span></span>
+      <span id="clock">--:--</span>
+    </span>
   </footer>
 </div>
 
@@ -235,6 +211,7 @@
       ["0x1oceanlabs", "https://github.com/0x1oceanlabs", "the lab: everything else lives here"],
     ],
   };
+  const VIRUS_AFTER_MS = 45000; // the prank fires once per visitor, after this long on the page
   // ===========================================
 
   const $ = id => document.getElementById(id);
@@ -244,10 +221,9 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = a => a[Math.random() * a.length | 0];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let colors = {};
-  const readColors = () => { const s = getComputedStyle(document.body); for (const k of ["fg", "dim", "faint", "hi"]) colors[k] = s.getPropertyValue("--" + k).trim(); };
+  const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
-  // ================= boot =================
+  // ================= boot: an ssh login =================
   async function boot() {
     const el = $("boot");
     let seen = false;
@@ -257,46 +233,42 @@
     const stop = () => { skip = true; };
     addEventListener("keydown", stop, { once: true });
     addEventListener("pointerdown", stop, { once: true });
-    const L = [
-      ["OCEANBIOS v4.51PG (C) 1994-2026 0x1ocean Labs", "hi"],
-      ["CPU: i486DX2-66 ......... + 8x H100 (rented)", "dim"],
-      ["Memory: 16384K OK · context: 1,000,000 tokens OK", "dim"],
-      ["ATDT 1-800-0X1-OCEAN", ""],
-      ["~~ eeeEEEE-kshhhhh-bweeeeoooo ~~", "dim"],
-      ["CONNECT 28800 → upgrading to agent protocol ... OK", "hi"],
-      ["spawning tiles", "dim"],
-    ];
-    for (const [t, c] of L) {
-      if (skip) break;
-      const d = document.createElement("div"); d.className = c; el.appendChild(d);
-      for (const ch of t) { if (skip) break; d.textContent += ch; await sleep(9); }
-      await sleep(70);
-    }
-    el.classList.add("gone");
-    setTimeout(() => el.remove(), 600);
+    const type = async (t, cls = "", speed = 22) => {
+      const d = document.createElement("div"); d.className = cls; el.appendChild(d);
+      for (const ch of t) { if (skip) { d.textContent = t; return; } d.textContent += ch; await sleep(speed); }
+    };
+    const put = t => { const d = document.createElement("div"); d.className = "mute"; d.textContent = t; el.appendChild(d); };
+    await type("$ ssh guest@0x1ocean.com", "strong", 28);
+    if (!skip) await sleep(250);
+    put("The authenticity of host '0x1ocean.com' can't be established.");
+    put("ED25519 key fingerprint is SHA256:0x1oc3an/h4ck+th3+pl4n3t/n0+l4m3rs.");
+    await type("Are you sure you want to continue connecting (yes/no)? yes", "", 10);
+    if (!skip) await sleep(200);
+    put(`Last login: ${new Date(Date.now() - 864e5).toUTCString()} from 127.0.0.1`);
+    if (!skip) await sleep(350);
+    el.remove();
   }
 
   // ================= ocean =================
   const sea = $("sea"), g = sea.getContext("2d");
   const RAMP = " .,-~:=+*#%@";
-  let W, H, fs, cw, chh, cols, rows, horizon, stars = [], ripples = [], storm = 1, mouse = null;
+  let W, H, fs, cw, chh, cols, rows, horizon, stars = [], ripples = [], storm = 1, mouse = null, seaRows = [], seaOn = true;
   function sizeSea() {
     const r = sea.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     W = r.width; H = r.height;
     sea.width = W * dpr; sea.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
     fs = W < 600 ? 11 : 13;
     g.font = `${fs}px "JetBrains Mono", monospace`;
-    cw = g.measureText("M").width; chh = fs * 1.18;
+    cw = g.measureText("M").width; chh = fs * 1.2;
     cols = Math.ceil(W / cw); rows = Math.ceil(H / chh);
     const hero = document.querySelector(".hero").getBoundingClientRect();
-    horizon = Math.min(rows - 4, Math.max(Math.floor(rows * .42), Math.ceil((hero.bottom - r.top + 10) / chh)));
-    // stars, but not on top of the logo and the words
+    horizon = Math.min(rows - 4, Math.max(Math.floor(rows * .42), Math.ceil((hero.bottom - r.top + 14) / chh)));
     const hc0 = (hero.left - r.left - 8) / cw, hc1 = (hero.right - r.left + 8) / cw, hr1 = (hero.bottom - r.top + 4) / chh;
-    stars = Array.from({ length: Math.floor(cols * horizon / 30) }, () => ({
-      c: Math.random() * cols | 0, r: Math.random() * (horizon - 1) | 0, p: rnd(0, 6.28), ch: pick(".·.·+*") }))
+    stars = Array.from({ length: Math.floor(cols * horizon / 34) }, () => ({
+      c: Math.random() * cols | 0, r: 1 + Math.random() * (horizon - 2) | 0, p: rnd(0, 6.28), ch: pick("..·+") }))
       .filter(s => !(s.c >= hc0 && s.c <= hc1 && s.r <= hr1));
   }
-  function moonPos() { if (W < 600) return { c: -99, r: -99, rad: 0 }; return { c: Math.floor(cols * .78), r: Math.max(3, Math.floor(horizon * .32)), rad: Math.max(3, Math.floor(horizon * .17)) }; }
+  function moonPos() { if (W < 600) return { c: -99, r: -99, rad: 0 }; return { c: Math.floor(cols * .8), r: Math.max(4, Math.floor(horizon * .34)), rad: Math.max(3, Math.floor(horizon * .16)) }; }
   function wave(x, z, t) {
     return storm * (Math.sin(x * 1.3 + z * .9 + t * .9) * .5 + Math.sin(x * .6 - z * 1.6 + t * 1.25) * .33 + Math.sin((x + z) * 2.4 - t * 2.1) * .17);
   }
@@ -304,65 +276,58 @@
     g.clearRect(0, 0, W, H);
     g.textBaseline = "top";
     g.font = `${fs}px "JetBrains Mono", monospace`;
-    // stars
-    g.fillStyle = colors.dim;
-    for (const s of stars) { g.globalAlpha = .25 + .75 * Math.abs(Math.sin(t * .6 + s.p)); g.fillText(s.ch, s.c * cw, s.r * chh); }
-    // moon
+    seaRows = [];
+    g.fillStyle = "#7c7c7c";
+    for (const s of stars) { g.globalAlpha = .3 + .7 * Math.abs(Math.sin(t * .5 + s.p)); g.fillText(s.ch, s.c * cw, s.r * chh); }
     const m = moonPos();
-    g.fillStyle = colors.hi;
+    g.fillStyle = "#ffffff"; g.globalAlpha = 1;
     for (let r = m.r - m.rad; r <= m.r + m.rad; r++) {
       let line = "", x0 = -1;
       for (let c = m.c - m.rad * 2; c <= m.c + m.rad * 2; c++) {
         const d = Math.hypot((c - m.c) / 2, r - m.r) / m.rad;
-        if (d <= 1) { if (x0 < 0) x0 = c; const crater = Math.sin(c * 1.7) * Math.sin(r * 2.3) > .55; line += crater ? "%" : d > .85 ? "o" : "@"; }
+        if (d <= 1) { if (x0 < 0) x0 = c; line += Math.sin(c * 1.7) * Math.sin(r * 2.3) > .55 ? "%" : d > .85 ? "o" : "@"; }
         else if (x0 >= 0) line += " ";
       }
-      if (x0 >= 0) { g.globalAlpha = .9; g.fillText(line.trimEnd(), x0 * cw, r * chh); }
+      if (x0 >= 0) { const s = line.trimEnd(); g.fillText(s, x0 * cw, r * chh); seaRows.push({ x: x0 * cw, y: r * chh, s, c: "#ffffff" }); }
     }
-    // water
-    const now = t;
-    ripples = ripples.filter(p => now - p.t < 5);
     for (let r = horizon; r < rows; r++) {
-      const d = r - horizon + 1, near = d / (rows - horizon);
-      const z = 9 / (d + 1) + .45;
+      const d = r - horizon + 1, near = d / (rows - horizon), z = 9 / (d + 1) + .45;
       let row = "", glint = "";
       for (let c = 0; c < cols; c++) {
         const x = (c - cols / 2) * z * .09;
         let h = wave(x, z * 1.4 + t * .6, t) + Math.sin(c * .37 + r * 1.3 + t * 1.7) * .12;
         for (const p of ripples) {
-          const dist = Math.hypot((c - p.c) * .5, (r - p.r)), age = now - p.t, front = age * 9;
-          if (dist < front) h += Math.sin(dist * .8 - age * 7) * Math.exp(-age * .9) * Math.exp(-dist * .04) * 1.4;
+          const dist = Math.hypot((c - p.c) * .5, r - p.r), age = t - p.t;
+          if (dist < age * 9) h += Math.sin(dist * .8 - age * 7) * Math.exp(-age * .9) * Math.exp(-dist * .04) * 1.4;
         }
         if (mouse && mouse.r >= horizon) {
           const dist = Math.hypot((c - mouse.c) * .5, r - mouse.r);
           if (dist < 6) h += Math.sin(dist * 1.2 - t * 6) * (1 - dist / 6) * .5;
         }
         const shade = Math.max(0, Math.min(1, (h + 1) / 2 * (.35 + near * .55)));
-        const ch = RAMP[Math.round(shade * (RAMP.length - 1))];
-        // moon glint: a broken column of light under the moon
-        const span = 2 + near * 7;
-        if (Math.abs(c - m.c) < span && h > -.2 && Math.sin(c * 3.1 + r * 7.7 + t * 4) > -.4) { glint += h > .5 ? "=" : "-"; row += " "; }
-        else { glint += " "; row += ch; }
+        if (Math.abs(c - m.c) < 2 + near * 7 && h > -.2 && Math.sin(c * 3.1 + r * 7.7 + t * 4) > -.4) { glint += h > .5 ? "=" : "-"; row += " "; }
+        else { glint += " "; row += RAMP[Math.round(shade * (RAMP.length - 1))]; }
       }
-      g.globalAlpha = .18 + near * .82;
-      g.fillStyle = colors.fg; g.fillText(row, 0, r * chh);
-      g.globalAlpha = .6 + near * .4;
-      g.fillStyle = colors.hi; g.fillText(glint, 0, r * chh);
+      const v = Math.round(70 + near * 160);
+      const col = `rgb(${v},${v},${v})`;
+      g.fillStyle = col; g.fillText(row, 0, r * chh);
+      g.fillStyle = "#ffffff"; g.fillText(glint, 0, r * chh);
+      seaRows.push({ x: 0, y: r * chh, s: row, c: col }, { x: 0, y: r * chh, s: glint, c: "#ffffff" });
     }
-    g.globalAlpha = 1;
   }
   let last = 0;
   function loop(ts) {
     requestAnimationFrame(loop);
-    if (document.hidden || ts - last < 33) return;
+    if (!seaOn || document.hidden || ts - last < 33) return;
     last = ts;
+    ripples = ripples.filter(p => ts / 1000 - p.t < 5);
     drawSea(ts / 1000);
   }
   const toCell = e => { const r = sea.getBoundingClientRect(); return { c: (e.clientX - r.left) / cw, r: (e.clientY - r.top) / chh }; };
   sea.addEventListener("pointerdown", e => {
     const p = toCell(e);
     ripples.push({ c: p.c, r: Math.max(p.r, horizon + 1), t: performance.now() / 1000 });
-    logLine(`<span class="hi">splash</span> at (${p.c | 0},${p.r | 0}) — the ocean noticed you`);
+    logLine(`<span class="strong">splash</span> at (${p.c | 0},${p.r | 0})`);
   });
   sea.addEventListener("pointermove", e => { mouse = toCell(e); });
   sea.addEventListener("pointerleave", () => { mouse = null; });
@@ -382,21 +347,17 @@
     { name: "0x1ocean", task: "deciding what's worth building", p: 0, s: 0, state: "human" },
   ];
   const spark = Array(28).fill(0);
-  let ticks = 0;
   function tickAgents() {
-    ticks++;
     let tps = 0;
     for (const a of agents) {
-      if (a.name === "ghost" || a.name === "0x1ocean") continue;
-      if (a.state === "ask") { if (Math.random() < .25) { a.state = "work"; logLine(`<span class="hi">0x1ocean</span> answered ${a.name}: "yes, ship it"`); } continue; }
+      if (a.state === "idle" || a.state === "human" || a.state === "evil" || a.name === "ghost") continue;
+      if (a.state === "ask") { if (Math.random() < .25) { a.state = "work"; logLine(`<span class="strong">0x1ocean</span> → ${a.name}: "yes, ship it"`); } continue; }
       a.p += a.s * rnd(.5, 3);
-      a.tps = Math.round(a.s * rnd(60, 140));
-      tps += a.tps;
+      tps += Math.round(a.s * rnd(60, 140));
       if (Math.random() < .012) { a.state = "ask"; logLine(`<span class="warn">${a.name}</span> asks: "${pick(["which name reads better?", "ok to delete this?", "merge now or wait for CI?", "is this the end shape?"])}"`); }
       if (a.p >= 100) {
-        logLine(`<span class="hi">✓ ${a.name}</span> done: ${esc(a.task)} ${pick(["— CI green", "— PR opened", "— merged", "— 3 files, −120 lines"])}`);
+        logLine(`<span class="acc">✓</span> <span class="strong">${a.name}</span> ${esc(a.task)} <span class="mute">${pick(["CI green", "PR opened", "merged", "3 files, −120 lines"])}</span>`);
         a.p = 0; a.task = pick(TASKS.filter(t => !agents.some(b => b.task === t))); a.s = rnd(.5, 1.6);
-        if (Math.random() < .5) logLine(`<span class="dim">${a.name}</span> picked up: ${esc(a.task)}`);
       }
     }
     spark.push(tps); spark.shift();
@@ -406,26 +367,24 @@
   function renderTop(tps) {
     const bars = "▁▂▃▄▅▆▇█", max = Math.max(...spark, 1);
     const sp = spark.map(v => bars[Math.min(7, Math.floor(v / max * 7.99))]).join("");
-    const narrow = $("top").clientWidth < 330;
-    const tw = narrow ? 16 : 22;
-    let s = `<span class="dim">load</span> <span class="hi">${sp}</span> <span class="dim">${tps} tok/s</span>\n\n`;
-    s += `<span class="dim">PID   AGENT     STATE  PROGRESS</span>\n`;
+    const tw = $("top").clientWidth < 330 ? 16 : 24;
+    let s = `<span class="mute">load</span> ${sp} <span class="mute">${tps} tok/s</span>\n\n`;
+    s += `<span class="mute">PID   AGENT     STATE  PROGRESS</span>\n`;
     agents.forEach((a, i) => {
       const pid = String(1337 + i * 311).padEnd(5);
-      const st = { work: `<span class="hi">●work</span>`, ask: `<span class="warn">?ask </span>`, idle: `<span class="dim">○idle</span>`, human: `<span class="warn">☕hum </span>` }[a.state];
+      const st = { work: `<span class="acc">work </span>`, ask: `<span class="warn">ask  </span>`, idle: `<span class="mute">idle </span>`, human: `<span class="warn">human</span>`, evil: `<span class="red">EVIL </span>` }[a.state];
       const n = Math.floor(a.p / 10);
-      const bar = a.state === "work" || a.state === "ask" ? `[${"█".repeat(n)}${"░".repeat(10 - n)}]` : `<span class="dim">[··········]</span>`;
+      const bar = a.state === "work" || a.state === "ask" || a.state === "evil" ? `${"█".repeat(n)}<span class="mute">${"░".repeat(10 - n)}</span>` : `<span class="mute">··········</span>`;
       const task = a.task.length > tw ? a.task.slice(0, tw - 1) + "…" : a.task;
-      s += `${pid} ${a.name.padEnd(9)} ${st}  ${bar}\n      <span class="dim">└ ${esc(task)}</span>\n`;
+      s += `${pid} <span class="strong">${a.name.padEnd(9)}</span> ${st}  ${bar}\n      <span class="mute">└ ${esc(task)}</span>\n`;
     });
-    s += `\n<span class="dim">simulated. the real ones are busy.</span>`;
+    s += `\n<span class="mute">simulated. the real ones are busy.</span>`;
     $("top").innerHTML = s;
     $("nAgents").textContent = agents.filter(a => a.state === "work").length;
   }
   function logLine(html) {
     const d = document.createElement("div");
-    const ts = new Date().toTimeString().slice(0, 8);
-    d.innerHTML = `<span class="dim">${ts}</span> ${html}`;
+    d.innerHTML = `<span class="mute">${new Date().toTimeString().slice(0, 8)}</span> ${html}`;
     const log = $("log");
     log.appendChild(d);
     while (log.children.length > 40) log.firstChild.remove();
@@ -439,6 +398,7 @@
   function print(html, cls = "line") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; out.appendChild(d); scroll(); return d; }
   const cmdLink = (c, label = c) => `<span class="cmd" data-c="${esc(c)}">${esc(label)}</span>`;
   const chips = list => `<div class="chips">${list.map(q => `<span class="chip" data-c="${esc(q)}">${esc(q)}</span>`).join("")}</div>`;
+  const ps1 = cmd => `<span class="acc">guest@0x1ocean</span>:~$ ${esc(cmd)}`;
 
   const RU = /[а-яё]/i;
   const KB = [
@@ -458,8 +418,11 @@
       en: "Rust for the engine, TypeScript for the window, Electron where it helps, a tiling WM, too many terminals, and a team of agents.",
       ru: "Rust для движка, TypeScript для окна, Electron где помогает, тайлинговый WM, слишком много терминалов и команда агентов." },
     { k: ["are you", "real", "human", "model", "gpt", "claude", "ты ии", "ты бот", "настоящ", "модель"], tool: "uname -a",
-      en: "I'm a ghost: a few hundred lines of JavaScript dressed up as an agent. No model, no server, no tokens burned. Retro on purpose. For a real conversation, ask the human.",
-      ru: "Я призрак: пара сотен строк JavaScript, одетые как агент. Ни модели, ни сервера, ни сожжённых токенов. Ретро нарочно. Для настоящего разговора — к человеку." },
+      en: "I'm a ghost: a few hundred lines of JavaScript dressed up as an agent. No model, no server, no tokens burned. For a real conversation, ask the human.",
+      ru: "Я призрак: пара сотен строк JavaScript, одетые как агент. Ни модели, ни сервера, ни сожжённых токенов. Для настоящего разговора — к человеку." },
+    { k: ["virus", "malware", "infected", "вирус", "заражен"], tool: "ps aux | grep -i virus",
+      en: "Virus? On this page? Never. Definitely don't type `virus`.",
+      ru: "Вирус? На этой странице? Никогда. Только не вводи `virus`." },
     { k: ["hello", "hi", "hey", "yo", "привет", "здравств", "хай", "салют"], tool: null,
       en: "Hey. Welcome to the node. Ask about the work, Banda, or how to reach 0x1ocean.",
       ru: "Привет. Добро пожаловать на узел. Спроси про работу, Banda или как связаться с 0x1ocean." },
@@ -480,29 +443,22 @@
     const ru = RU.test(q), ql = " " + q.toLowerCase() + " ";
     let best = null, score = 0;
     for (const e of KB) { const s = e.k.filter(k => ql.includes(k)).length; if (s > score) { score = s; best = e; } }
-    const ghostAgent = agents.find(a => a.name === "ghost");
-    ghostAgent.state = "work"; ghostAgent.task = q.slice(0, 40); ghostAgent.p = 10;
-    logLine(`<span class="hi">ghost</span> got a question from a visitor`);
-
+    const ga = agents.find(a => a.name === "ghost");
+    ga.state = "work"; ga.task = q.slice(0, 40); ga.p = 10;
+    logLine(`<span class="strong">ghost</span> got a question`);
     const head = print(`<span class="who">ghost</span><span class="think">thinking</span>`, "ghost");
     const th = head.querySelector(".think");
     const t0 = performance.now(), spin = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
-    for (let i = 0; i < (reduced ? 1 : rnd(10, 22)); i++) { th.textContent = `${spin[i % 10]} thinking`; ghostAgent.p = Math.min(90, ghostAgent.p + 4); await sleep(70); }
+    for (let i = 0; i < (reduced ? 1 : rnd(10, 22)); i++) { th.textContent = `${spin[i % 10]} thinking`; ga.p = Math.min(90, ga.p + 4); await sleep(70); }
     th.textContent = `thought for ${((performance.now() - t0) / 1000).toFixed(1)}s`;
-    if (best && best.tool) {
-      const tl = print(esc(best.tool), "line tool"); await sleep(rnd(250, 500));
-      tl.innerHTML += ` <span class="dim">→ ok</span>`;
-    } else if (!best) {
-      const tl = print(esc(`grep -ri "${q.slice(0, 24)}" ~/notes`), "line tool"); await sleep(400);
-      tl.innerHTML += ` <span class="dim">→ 0 matches</span>`;
-    }
+    if (best && best.tool) { const tl = print(esc(best.tool), "line tool"); await sleep(rnd(250, 500)); tl.innerHTML += ` <span class="acc">ok</span>`; }
+    else if (!best) { const tl = print(esc(`grep -ri "${q.slice(0, 24)}" ~/notes`), "line tool"); await sleep(400); tl.innerHTML += ` <span class="mute">0 matches</span>`; }
     const text = best ? best[ru ? "ru" : "en"] : FALLBACK[ru ? "ru" : "en"];
     const el = print("", "line");
-    const words = text.split(/(\s+)/);
     let acc = "";
-    for (const w of words) { acc += w; el.innerHTML = linkify(acc) + `<span class="cursor"></span>`; scroll(); if (!reduced) await sleep(rnd(12, 38)); }
+    for (const w of text.split(/(\s+)/)) { acc += w; el.innerHTML = linkify(acc) + `<span class="cursor"></span>`; scroll(); if (!reduced) await sleep(rnd(12, 38)); }
     el.innerHTML = linkify(acc);
-    ghostAgent.state = "idle"; ghostAgent.task = "waiting for your question"; ghostAgent.p = 0;
+    ga.state = "idle"; ga.task = "waiting for your question"; ga.p = 0;
   }
 
   const FS = {
@@ -512,32 +468,25 @@
   };
   const C = {
     help: () => [
-      `ask anything in plain words — the ghost answers. or commands:`,
+      `ask anything in plain words — the ghost answers. or:`,
       ...[["whoami", "who runs this node"], ["projects", "what I build"], ["contact", "how to reach me"], ["ls / cat", "read files"],
-          ["llms", "the page, for agents"], ["storm / calm", "mess with the ocean"], ["color amber|cyan|green", "phosphor"],
-          ["clear", "clean the screen"], ["exit", "hang up"]]
-        .map(([c, d]) => `  ${cmdLink(c.split(" ")[0])}${esc(c.slice(c.split(" ")[0].length))}${" ".repeat(Math.max(1, 24 - c.length))}<span class="dim">${d}</span>`),
+          ["llms", "this page, for agents"], ["storm / calm", "mess with the ocean"], ["clear", "clean the screen"], ["exit", "log out"]]
+        .map(([c, d]) => `  ${cmdLink(c.split(" ")[0])}${esc(c.slice(c.split(" ")[0].length))}${" ".repeat(Math.max(1, 16 - c.length))}<span class="mute">${d}</span>`),
     ].join("\n"),
     whoami: () => ghost("who are you"),
-    projects: () => ME.projects.map(([n, h, d]) => `  ${link(n.padEnd(14), h)} <span class="dim">${esc(d)}</span>`).join("\n"),
+    projects: () => ME.projects.map(([n, h, d]) => `  ${link(n, h)}${" ".repeat(Math.max(1, 15 - n.length))}<span class="mute">${esc(d)}</span>`).join("\n"),
     contact: () => ME.links.map(([n, h]) => `  ${n.padEnd(8)} ${link(h.replace(/^https?:\/\//, ""), h)}`).join("\n"),
     ls: () => Object.keys(FS).map(f => cmdLink("cat " + f, f)).join("   ") + `   ${cmdLink("llms", "llms.txt")}`,
-    cat: a => FS[a] ? esc(FS[a]) : a === "llms.txt" ? C.llms() : `<span class="err">cat: ${esc(a || "")}: No such file</span>`,
-    llms: async () => { try { const r = await fetch("/llms.txt"); if (!r.ok) throw 0; return `<span class="dim">${esc(await r.text())}</span>`; } catch { return `<span class="dim">see ${link("/llms.txt", "/llms.txt")}</span>`; } },
-    storm: () => { storm = 2.4; logLine(`<span class="warn">storm warning</span> issued by a visitor`); return "the sea gets angry. type `calm` to stop it.".replace(/`(\w+)`/, (_, c) => cmdLink(c)); },
+    cat: a => FS[a] ? esc(FS[a]) : a === "llms.txt" ? C.llms() : `<span class="red">cat: ${esc(a || "")}: No such file or directory</span>`,
+    llms: async () => { try { const r = await fetch("/llms.txt"); if (!r.ok) throw 0; return `<span class="mute">${esc(await r.text())}</span>`; } catch { return `see ${link("/llms.txt", "/llms.txt")}`; } },
+    storm: () => { storm = 2.4; logLine(`<span class="warn">storm warning</span> issued by a visitor`); return `the sea gets angry. ${cmdLink("calm")} to stop it.`; },
     calm: () => { storm = 1; return "the sea settles."; },
-    color: a => {
-      document.body.classList.remove("amber", "cyan");
-      if (a === "amber" || a === "cyan") document.body.classList.add(a);
-      else if (a && a !== "green") return `<span class="err">color: unknown phosphor '${esc(a)}'</span>`;
-      try { localStorage.setItem("phosphor", a || "green"); } catch {}
-      readColors(); return `phosphor: ${esc(a || "green")}`;
-    },
+    virus: () => { virus(); return null; },
     clear: () => { out.innerHTML = ""; return null; },
     date: () => new Date().toString(),
-    sudo: () => `<span class="err">you are not in the sudoers file. this incident will be reported to the ghost.</span>`,
-    rm: () => `<span class="err">nice try.</span>`,
-    exit: async () => { for (const s of ["+++", "ATH0"]) { print(s); await sleep(300); } print("NO CARRIER", "line err"); return `<span class="dim">…reconnecting, because this is 2026.</span>`; },
+    sudo: () => `<span class="red">guest is not in the sudoers file. This incident will be reported.</span>`,
+    rm: () => `<span class="red">nice try.</span>`,
+    exit: async () => { print("logout"); await sleep(250); print("Connection to 0x1ocean.com closed.", "line mute"); await sleep(700); return `<span class="mute">…reconnected. you can't leave the ocean that easily.</span>`; },
   };
   C.about = C.whoami; C.links = C.contact;
 
@@ -545,7 +494,7 @@
   const history = []; let hIdx = 0;
   async function run(line) {
     const q = line.trim();
-    print(`<span class="hi">you</span><span class="dim">@</span>0x1ocean<span class="dim">:~$</span> ${esc(line)}`);
+    print(ps1(line));
     if (!q || busy) return;
     busy = true; follow = true; prompt.style.visibility = "hidden";
     history.push(q); hIdx = history.length;
@@ -562,6 +511,7 @@
 
   input.addEventListener("input", () => { typed.textContent = input.value; });
   input.addEventListener("keydown", e => {
+    if (infected) return;
     if (e.key === "Enter") { const v = input.value; input.value = typed.textContent = ""; run(v); }
     else if (e.key === "ArrowUp" && history.length) { hIdx = Math.max(0, hIdx - 1); input.value = typed.textContent = history[hIdx]; e.preventDefault(); }
     else if (e.key === "ArrowDown") { hIdx = Math.min(history.length, hIdx + 1); input.value = typed.textContent = history[hIdx] || ""; e.preventDefault(); }
@@ -571,19 +521,200 @@
       if (input.value && hit.length === 1) input.value = typed.textContent = hit[0];
     } else if (e.key === "l" && e.ctrlKey) { e.preventDefault(); C.clear(); }
   });
+  function focusPane(id) {
+    document.querySelectorAll(".pane").forEach(p => p.classList.toggle("focus", p.id === id));
+    document.querySelectorAll(".wins span").forEach(s => s.classList.toggle("on", s.dataset.p === id));
+  }
   document.addEventListener("click", e => {
+    if (infected) return;
     const c = e.target.closest("[data-c]");
     if (c) { if (!busy) run(c.dataset.c); return; }
+    const w = e.target.closest(".wins span");
+    if (w) { focusPane(w.dataset.p); if (w.dataset.p === "p-ask") input.focus(); return; }
     const pane = e.target.closest(".pane");
-    if (pane) { document.querySelectorAll(".pane").forEach(p => p.classList.toggle("focus", p === pane)); }
+    if (pane) focusPane(pane.id);
     if (e.target.closest(".p-ask") && !getSelection().toString()) input.focus();
   });
 
-  // phone: a button to jump to the ghost while it's off screen
+  // ================= the virus (a prank — nothing real happens) =================
+  // An homage to Cascade (1987), the DOS virus that made the letters on screen fall.
+  let infected = false, virusAbort = null;
+  async function virus() {
+    if (infected) return;
+    infected = true; store.set("virused", 1);
+    const ctl = { stop: false }; virusAbort = ctl;
+    const wait = ms => new Promise(r => { const t = setTimeout(r, ms); ctl.wake = () => { clearTimeout(t); r(); }; });
+    const onKey = e => { if (e.key === "Escape") { ctl.stop = true; ctl.wake && ctl.wake(); } };
+    addEventListener("keydown", onKey);
+    input.blur();
+
+    // a process shows up in top
+    const evil = { name: "v1rus.exe", task: "spreading", p: 0, s: 0, state: "evil" };
+    agents.push(evil); renderTop(0);
+    logLine(`<span class="red">unknown process v1rus.exe (pid 31337) started</span>`);
+    await wait(900);
+    if (!ctl.stop) { document.body.classList.add("alarm"); await wait(reduced ? 0 : 1000); }
+    document.body.classList.remove("alarm");
+
+    // the alert
+    const box = document.createElement("div");
+    box.id = "virus";
+    box.innerHTML = `<div class="box"><div class="head">!! SECURITY ALERT !!</div><div class="body"><div class="big">0x1ocean.exe has infected your computer.</div><div id="vlog"></div></div></div>`;
+    document.body.appendChild(box);
+    const vlog = box.querySelector("#vlog");
+    const steps = [
+      ["scanning /home/you", "31,337 files"],
+      ["found browser_history.sqlite", "you know why"],
+      ["encrypting taxes_FINAL_final2.xlsx", "74%"],
+      ["sending your memes to your boss", "done"],
+      ["replacing all your tabs with spaces", "done"],
+      ["deleting node_modules", "freed 48.3 GB, you're welcome"],
+      ["loosening the screws that hold the letters", "..."],
+    ];
+    for (const [what, res] of steps) {
+      if (ctl.stop) break;
+      const d = document.createElement("div");
+      d.textContent = `> ${what} `;
+      vlog.appendChild(d);
+      for (let i = 0; i < 18 && !ctl.stop; i++) { d.textContent += "."; await wait(reduced ? 0 : 22); }
+      d.textContent += " " + res;
+      evil.p = Math.min(100, evil.p + 15); renderTop(0);
+      await wait(reduced ? 150 : 260);
+    }
+
+    // the letters fall
+    if (!ctl.stop && !reduced) await cascade(ctl, wait);
+
+    // the reveal
+    box.querySelector(".box").classList.add("ok");
+    box.querySelector(".head").textContent = "just kidding";
+    box.querySelector(".body").innerHTML =
+      `<div class="big">no virus. you're fine.</div>` +
+      `nothing was scanned, sent, encrypted or deleted.\n` +
+      `this was an homage to <span class="strong">Cascade (1987)</span>, the DOS virus\nthat made the letters on screen fall down.\n\n` +
+      `<span class="acc">[ press any key ]</span>`;
+    await new Promise(r => {
+      const go = () => { removeEventListener("keydown", go); removeEventListener("pointerdown", go); r(); };
+      setTimeout(() => { addEventListener("keydown", go); addEventListener("pointerdown", go); }, 250);
+    });
+    box.remove();
+    if (fallRestore) await fallRestore();
+    removeEventListener("keydown", onKey);
+    agents.splice(agents.indexOf(evil), 1); renderTop(0);
+    logLine(`<span class="acc">v1rus.exe</span> <span class="mute">was a joke. a visitor survived.</span>`);
+    infected = false;
+  }
+
+  let fallRestore = null;
+  async function cascade(ctl, wait) {
+    // every visible letter on the page, with where it sits now
+    const chars = [], vw = innerWidth, vh = innerHeight;
+    const range = document.createRange();
+    const walk = document.createTreeWalker(document.querySelector(".app"), NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walk.nextNode())) {
+      const t = n.nodeValue;
+      if (!t.trim()) continue;
+      const cs = getComputedStyle(n.parentElement);
+      if (cs.visibility === "hidden" || cs.opacity === "0") continue;
+      const font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      for (let i = 0; i < t.length; i++) {
+        if (/\s/.test(t[i])) continue;
+        range.setStart(n, i); range.setEnd(n, i + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+        chars.push({ ch: t[i], x: r.left, y: r.top, h: r.height, font, color: cs.color });
+      }
+    }
+    const sr = sea.getBoundingClientRect();
+    const seaFont = `400 ${fs}px "JetBrains Mono", monospace`;
+    for (const row of seaRows) for (let i = 0; i < row.s.length; i++) {
+      if (row.s[i] === " " || Math.random() < .35) continue;
+      const x = sr.left + row.x + i * cw, y = sr.top + row.y;
+      if (y > vh || y < 0) continue;
+      chars.push({ ch: row.s[i], x, y, h: chh, font: seaFont, color: row.c });
+    }
+    seaOn = false;
+
+    const cv = document.createElement("canvas");
+    cv.id = "fall";
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = vw * dpr; cv.height = vh * dpr;
+    document.body.appendChild(cv);
+    const c = cv.getContext("2d");
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.textBaseline = "top";
+    document.body.classList.add("infected");
+
+    const COL = 8, pile = new Float32Array(Math.ceil(vw / COL) + 1);
+    for (const ch of chars) { ch.ox = ch.x; ch.oy = ch.y; ch.vy = 0; ch.state = 0; ch.delay = 3200 * Math.pow(Math.random(), .55); ch.col = Math.max(0, Math.min(pile.length - 1, Math.round(ch.x / COL))); }
+    chars.sort((a, b) => b.oy - a.oy);
+    const draw = () => {
+      c.clearRect(0, 0, vw, vh);
+      let font = "", color = "";
+      for (const ch of chars) {
+        if (ch.font !== font) { c.font = font = ch.font; }
+        if (ch.color !== color) { c.fillStyle = color = ch.color; }
+        c.fillText(ch.ch, ch.x, ch.y);
+      }
+    };
+    await new Promise(resolve => {
+      const t0 = performance.now(); let prev = t0;
+      const step = now => {
+        const dt = Math.min(40, now - prev) / 1000; prev = now;
+        let moving = 0;
+        for (const ch of chars) {
+          if (ch.state === 2) continue;
+          if (ch.state === 0) { if (now - t0 < ch.delay) { moving++; continue; } ch.state = 1; }
+          ch.vy += 2400 * dt; ch.y += ch.vy * dt; moving++;
+          const floor = vh - pile[ch.col] - ch.h;
+          if (ch.y >= floor) { ch.y = floor; ch.state = 2; pile[ch.col] += ch.h * .32; }
+        }
+        draw();
+        if (moving && !ctl.stop) requestAnimationFrame(step);
+        else { for (const ch of chars) if (ch.state !== 2) { ch.y = vh - pile[ch.col] - ch.h; pile[ch.col] += ch.h * .32; } draw(); resolve(); }
+      };
+      requestAnimationFrame(step);
+    });
+
+    fallRestore = () => new Promise(resolve => {
+      fallRestore = null;
+      for (const ch of chars) { ch.sx = ch.x; ch.sy = ch.y; ch.d = Math.random() * 350; }
+      const t0 = performance.now();
+      const step = now => {
+        let done = true;
+        for (const ch of chars) {
+          const k = Math.max(0, Math.min(1, (now - t0 - ch.d) / 650));
+          if (k < 1) done = false;
+          const e = 1 - Math.pow(1 - k, 3);
+          ch.x = ch.sx + (ch.ox - ch.sx) * e; ch.y = ch.sy + (ch.oy - ch.sy) * e;
+        }
+        draw();
+        if (!done) requestAnimationFrame(step);
+        else { document.body.classList.remove("infected"); cv.remove(); seaOn = true; resolve(); }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  function armVirus() {
+    if (store.get("virused")) return;
+    const tryIt = () => {
+      if (infected || store.get("virused")) return;
+      if (busy || document.hidden || input.value || document.querySelector("#boot")) { setTimeout(tryIt, 8000); return; }
+      virus();
+    };
+    setTimeout(tryIt, VIRUS_AFTER_MS);
+  }
+
+  // ================= chrome =================
   const fab = $("fab");
   fab.addEventListener("click", () => { $("p-ask").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => input.focus({ preventScroll: true }), 400); });
   new IntersectionObserver(([e]) => fab.classList.toggle("away", e.isIntersecting), { threshold: .25 }).observe($("p-ask"));
   if (matchMedia("(pointer: coarse)").matches) $("hint").textContent = "tap the water";
+  function clock() { $("clock").textContent = new Date().toTimeString().slice(0, 5); }
+  const hits = (+store.get("hits") || 31336) + 1;
+  store.set("hits", hits); $("hits").textContent = String(hits).padStart(7, "0");
 
   function hello() {
     print(`<span class="who">ghost</span>hey. I'm the resident agent of this node.`, "ghost");
@@ -591,32 +722,19 @@
     print(chips(["who are you?", "what is banda?", "how to reach you?", "are you an AI?", "storm"]));
   }
 
-  // ================= chrome =================
-  function clock() { $("clock").textContent = new Date().toTimeString().slice(0, 5); }
-  try {
-    const n = (+localStorage.getItem("hits") || 31336) + 1;
-    localStorage.setItem("hits", n); $("hits").textContent = String(n).padStart(7, "0");
-    const p = localStorage.getItem("phosphor"); if (p === "amber" || p === "cyan") document.body.classList.add(p);
-  } catch {}
-  document.querySelectorAll(".ws span").forEach((s, i) => s.addEventListener("click", () => {
-    document.querySelectorAll(".ws span").forEach(x => x.classList.toggle("on", x === s));
-    if (i) logLine(`<span class="dim">workspace ${i + 1} is empty. it's 3am there.</span>`);
-  }));
-
   // ================= start =================
-  readColors();
   const start = async () => {
     sizeSea();
     new ResizeObserver(sizeSea).observe(sea);
     if (reduced) drawSea(0); else requestAnimationFrame(loop);
     await boot();
-    document.querySelectorAll(".pane").forEach((p, i) => { p.style.animationDelay = i * 90 + "ms"; p.classList.add("spawn"); });
     clock(); setInterval(clock, 10000);
-    ["ghost woke up", "claude picked up: " + agents[0].task, "codex picked up: " + agents[1].task, "gemini picked up: " + agents[2].task]
-      .forEach((m, i) => setTimeout(() => logLine(m), 300 + i * 250));
-    tickAgents(); setInterval(tickAgents, 900);
+    ["ghost woke up", `claude picked up: ${agents[0].task}`, `codex picked up: ${agents[1].task}`, `gemini picked up: ${agents[2].task}`]
+      .forEach((m, i) => setTimeout(() => logLine(m), 200 + i * 220));
+    tickAgents(); setInterval(() => { if (!infected) tickAgents(); }, 900);
     hello();
-    if (matchMedia("(min-width: 861px)").matches) input.focus();
+    if (!phone.matches) input.focus();
+    armVirus();
   };
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(start);
 })();
