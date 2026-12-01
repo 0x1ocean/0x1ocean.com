@@ -1,7 +1,7 @@
 // The agents pane: a simulation, labelled as one.
 import { $, esc, rnd, pick } from "./util.js";
 import { logLine } from "./log.js";
-import { state } from "./state.js";
+import { state, away } from "./state.js";
 import { TASKS } from "./content.js";
 
 const deck = [...TASKS].sort(() => Math.random() - .5);
@@ -18,7 +18,7 @@ function tickAgents() {
   for (const a of agents) {
     if (a.state === "idle" || a.state === "human" || a.state === "evil" || a.name === "ghost") continue;
     if (a.state === "ask") { if (Math.random() < .25) { a.state = "work"; logLine(`<span class="strong">0x1ocean</span> → ${a.name}: "yes, ship it"`); } continue; }
-    a.p += a.s * rnd(.5, 3);
+    a.p += a.s * rnd(.5, 3) * (state.god ? 10 : 1);
     tps += Math.round(a.s * rnd(60, 140));
     if (Math.random() < .012) { a.state = "ask"; logLine(`<span class="warn">${a.name}</span> asks: "${pick(["which name reads better?", "ok to delete this?", "merge now or wait for CI?", "is this the end shape?"])}"`); }
     if (a.p >= 100) {
@@ -53,5 +53,5 @@ export function startAgents() {
   ["ghost woke up", `claude picked up: ${agents[0].task}`, `codex picked up: ${agents[1].task}`, `gemini picked up: ${agents[2].task}`]
     .forEach((m, i) => setTimeout(() => logLine(m), 200 + i * 220));
   tickAgents();
-  setInterval(() => { if (!state.infected) tickAgents(); }, 900);
+  setInterval(() => { if (!away()) tickAgents(); }, 900);
 }

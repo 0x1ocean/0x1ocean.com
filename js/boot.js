@@ -3,7 +3,7 @@ import { $, sleep, esc, rnd, reduced } from "./util.js";
 // ================= boot: curl | sh =================
 // Reads the visitor's own device from their browser to show it back to them.
 // Nothing leaves the page; nothing is installed.
-function device() {
+export function device() {
   const ua = navigator.userAgent, uad = navigator.userAgentData;
   const os = uad?.platform || (/Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "something exotic");
   const b = (uad?.brands || []).find(x => !/Not.?A.?Brand|Chromium/i.test(x.brand));
@@ -21,11 +21,13 @@ function device() {
   ];
 }
 
-export async function boot() {
-  const el = $("boot");
+// force: `reboot` plays it again, even if this tab saw it.
+export async function boot(force = false) {
+  let el = $("boot");
+  if (!el) { el = document.createElement("div"); el.id = "boot"; document.body.appendChild(el); }
   let seen = false;
   try { seen = sessionStorage.getItem("booted"); sessionStorage.setItem("booted", 1); } catch {}
-  if (seen || reduced) { el.remove(); return; }
+  if (!force && (seen || reduced)) { el.remove(); return; }
   let skip = false;
   const stop = () => { skip = true; };
   addEventListener("keydown", stop, { once: true });

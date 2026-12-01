@@ -1,0 +1,8 @@
+# Hello, robot. Humans and agents are both welcome here.
+# Agents: the plain-text version of this site is at /llms.txt
+User-agent: *
+Allow: /
+
+# robots know where not to look:
+Disallow: /secret-ocean-trench/
+# flag{robots_are_snitches}

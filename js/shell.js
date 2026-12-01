@@ -1,22 +1,32 @@
-// The ask pane: a shell with a few commands; anything else goes to the ghost.
+// The ask pane: a shell. Commands live in a registry that other modules fill
+// (see register()); anything that isn't a command goes to the ghost.
 import { $, sleep, esc, link, rnd, reduced } from "./util.js";
-import { state } from "./state.js";
+import { state, away } from "./state.js";
 import { logLine } from "./log.js";
 import { agents } from "./agents.js";
 import { setStorm } from "./ocean.js";
-import { virus } from "./virus.js";
 import { ME, KB, FALLBACK, FS } from "./content.js";
 
 const out = $("out"), screen = $("screen"), input = $("cmd"), typed = $("typed"), prompt = $("prompt");
-const phone = matchMedia("(max-width: 860px)");
+export const phone = matchMedia("(max-width: 860px)");
 let follow = false; // on a phone the page scrolls, not the pane: follow the answer once the visitor asked
-const scroll = () => { screen.scrollTop = screen.scrollHeight; if (phone.matches && follow) prompt.scrollIntoView({ block: "nearest" }); };
-function print(html, cls = "line") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; out.appendChild(d); scroll(); return d; }
-const cmdLink = (c, label = c) => `<span class="cmd" data-c="${esc(c)}">${esc(label)}</span>`;
+export const scroll = () => { screen.scrollTop = screen.scrollHeight; if (phone.matches && follow) prompt.scrollIntoView({ block: "nearest" }); };
+export function print(html, cls = "line") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; out.appendChild(d); scroll(); return d; }
+export const cmdLink = (c, label = c) => `<span class="cmd" data-c="${esc(c)}">${esc(label)}</span>`;
 const chips = list => `<div class="chips">${list.map(q => `<span class="chip" data-c="${esc(q)}">${esc(q)}</span>`).join("")}</div>`;
-const ps1 = cmd => `<span class="acc">guest@0x1ocean</span>:~$ ${esc(cmd)}`;
+export const user = () => state.root ? "root" : "guest";
+const ps1 = cmd => `<span class="${state.root ? "red" : "acc"}">${user()}@0x1ocean</span>:~${state.root ? "#" : "$"} ${esc(cmd)}`;
 
+// ---------- the registry ----------
+// register("name", (args, line) => html | null | Promise, { help: "shown in help", hidden: true })
+const REG = new Map();
+export function register(names, fn, opts = {}) {
+  for (const n of [].concat(names)) REG.set(n, { fn, ...opts, primary: n === [].concat(names)[0] });
+}
+export const has = name => REG.has(name);
+export const visible = () => [...REG].filter(([, c]) => !c.hidden && c.primary).map(([n]) => n);
 
+// ---------- the ghost ----------
 const RU = /[а-яё]/i; // a question in Russian gets an answer in Russian
 const linkify = s => esc(s).replace(/\b((?:x\.com|github\.com|banda\.so)[^\s,]*)/g, m => link(m, "https://" + m)).replace(/`([^`]+)`/g, (_, c) => cmdLink(c));
 
@@ -42,41 +52,82 @@ async function ghost(q) {
   ga.state = "idle"; ga.task = "waiting for your question"; ga.p = 0;
 }
 
-const C = {
-  help: () => [
-    `ask anything in plain words — the ghost answers. or:`,
-    ...[["whoami", "who runs this node"], ["projects", "what I build"], ["contact", "how to reach me"], ["ls / cat", "read files"],
-        ["llms", "this page, for agents"], ["storm / calm", "mess with the ocean"], ["clear", "clean the screen"], ["exit", "log out"]]
-      .map(([c, d]) => `  ${cmdLink(c.split(" ")[0])}${esc(c.slice(c.split(" ")[0].length))}${" ".repeat(Math.max(1, 16 - c.length))}<span class="mute">${d}</span>`),
-  ].join("\n"),
-  whoami: () => ghost("who are you"),
-  projects: () => ME.projects.map(([n, h, d]) => `  ${link(n, h)}${" ".repeat(Math.max(1, 15 - n.length))}<span class="mute">${esc(d)}</span>`).join("\n"),
-  contact: () => ME.links.map(([n, h]) => `  ${n.padEnd(8)} ${link(h.replace(/^https?:\/\//, ""), h)}`).join("\n"),
-  ls: () => Object.keys(FS).map(f => cmdLink("cat " + f, f)).join("   ") + `   ${cmdLink("llms", "llms.txt")}`,
-  cat: a => FS[a] ? esc(FS[a]) : a === "llms.txt" ? C.llms() : `<span class="red">cat: ${esc(a || "")}: No such file or directory</span>`,
-  llms: async () => { try { const r = await fetch("/llms.txt"); if (!r.ok) throw 0; return `<span class="mute">${esc(await r.text())}</span>`; } catch { return `see ${link("/llms.txt", "/llms.txt")}`; } },
-  storm: () => { setStorm(2.4); logLine(`<span class="warn">storm warning</span> issued by a visitor`); return `the sea gets angry. ${cmdLink("calm")} to stop it.`; },
-  calm: () => { setStorm(1); return "the sea settles."; },
-  virus: () => { virus(); return null; },
-  clear: () => { out.innerHTML = ""; return null; },
-  date: () => new Date().toString(),
-  sudo: () => `<span class="red">guest is not in the sudoers file. This incident will be reported.</span>`,
-  rm: () => `<span class="red">nice try.</span>`,
-  exit: async () => { print("logout"); await sleep(250); print("Connection to 0x1ocean.com closed.", "line mute"); await sleep(700); return `<span class="mute">…reconnected. you can't leave the ocean that easily.</span>`; },
-};
-C.about = C.whoami; C.links = C.contact;
+// ---------- the everyday commands ----------
+register("help", () => {
+  const rows = [...REG].filter(([, c]) => !c.hidden && c.primary && c.help)
+    .map(([n, c]) => `  ${cmdLink(n)}${" ".repeat(Math.max(1, 16 - n.length))}<span class="mute">${c.help}</span>`);
+  const hidden = [...REG].filter(([, c]) => c.hidden && c.primary).length;
+  return [`ask anything in plain words — the ghost answers. or:`, ...rows, "",
+    `<span class="mute">+ ${hidden} more commands are not on this list. this is a terminal: try things.</span>`].join("\n");
+}, { help: "this list" });
+register(["whoami", "about"], () => state.root ? `<span class="red">root</span>. you earned it.` : ghost("who are you"), { help: "who runs this node" });
+register("projects", () => ME.projects.map(([n, h, d]) => `  ${link(n, h)}${" ".repeat(Math.max(1, 15 - n.length))}<span class="mute">${esc(d)}</span>`).join("\n"), { help: "what I build" });
+register(["contact", "links"], () => ME.links.map(([n, h]) => `  ${n.padEnd(8)} ${link(h.replace(/^https?:\/\//, ""), h)}`).join("\n"), { help: "how to reach me" });
+register(["ls", "dir"], a => {
+  const files = Object.keys(FS).filter(f => /a/.test(a) || !f.startsWith("."));
+  const list = files.map(f => f.endsWith("/") ? `<span class="strong">${esc(f)}</span>` : cmdLink("cat " + f, f)).join("   ") + `   ${cmdLink("llms", "llms.txt")}`;
+  return /a/.test(a) ? list : list + `\n<span class="mute">(some files start with a dot)</span>`;
+}, { help: "files (try -a)" });
+register("cat", a => {
+  const f = a.trim();
+  if (f in FS) return typeof FS[f] === "function" ? FS[f]() : esc(FS[f]);
+  if (f === "llms.txt") return REG.get("llms").fn();
+  return `<span class="red">cat: ${esc(f)}: No such file or directory</span>`;
+}, { help: "read a file" });
+register("llms", async () => { try { const r = await fetch("/llms.txt"); if (!r.ok) throw 0; return `<span class="mute">${esc(await r.text())}</span>`; } catch { return `see ${link("/llms.txt", "/llms.txt")}`; } }, { help: "this site, for agents" });
+register("storm", () => { setStorm(2.4); logLine(`<span class="warn">storm warning</span> issued by a visitor`); return `the sea gets angry. ${cmdLink("calm")} to stop it.`; }, { help: "anger the ocean" });
+register("calm", () => { setStorm(1); return "the sea settles."; }, { hidden: true });
+register(["clear", "cls"], () => { out.innerHTML = ""; return null; }, { help: "clean the screen" });
+register("date", () => new Date().toString(), { hidden: true });
+register(["exit", "logout"], async () => { print("logout"); await sleep(250); print("Connection to 0x1ocean.com closed.", "line mute"); await sleep(700); return `<span class="mute">…reconnected. you can't leave the ocean that easily.</span>`; }, { help: "log out" });
+
+// sudo: guests are refused; root (or god mode) runs the rest as a command.
+register("sudo", async (a, line) => {
+  const rest = a.trim();
+  if (!rest) return "usage: sudo &lt;command&gt;";
+  if (/^please\b/.test(rest)) return "politeness noted. still no.";
+  if (state.root || state.god) { await runCommand(rest); return null; }
+  if (/^rm\s/.test(rest)) { print(`<span class="red">guest is not in the sudoers file.</span> fine. doing it without sudo.`); await runCommand(rest); return null; }
+  return `<span class="red">guest is not in the sudoers file. This incident will be reported.</span>`;
+}, { hidden: true });
+
+// ---------- running ----------
+async function runCommand(line) {
+  const [word, ...rest] = line.trim().split(/\s+/);
+  const c = REG.get(word.toLowerCase());
+  if (!c) { print(`<span class="red">${esc(word)}: command not found</span>`); return; }
+  const res = await c.fn(rest.join(" "), line.trim());
+  if (res != null) print(res);
+}
+export function setUser() {
+  document.querySelector(".ps1").innerHTML = `<b>${user()}@0x1ocean</b>:~${state.root ? "#" : "$"}`;
+  document.body.classList.toggle("root", state.root);
+  document.querySelector(".status .sess").textContent = state.root ? "[root]" : "[0x1ocean]";
+}
+
+let vimTries = 0;
+async function inVim(q) {
+  if (/^:(q|q!|wq|x|wq!)$/.test(q)) {
+    state.vim = false; vimTries = 0;
+    return `<span class="acc">you escaped vim.</span> put it on your CV.`;
+  }
+  vimTries++;
+  if (vimTries > 3) return `<span class="red">E37: No write since last change (add ! to override)</span>  <span class="mute">hint: <b>:q!</b></span>`;
+  return `<span class="red">E492: Not an editor command: ${esc(q)}</span>`;
+}
 
 const history = []; let hIdx = 0;
-async function run(line) {
+export const historyList = () => history.slice();
+export async function run(line) {
   const q = line.trim();
-  print(ps1(line));
+  print(state.vim ? `<span class="mute">${esc(line)}</span>` : ps1(line));
   if (!q || state.busy) return;
   state.busy = true; follow = true; prompt.style.visibility = "hidden";
   history.push(q); hIdx = history.length;
-  const [name, ...rest] = q.split(/\s+/);
-  const fn = C[name.toLowerCase()];
+  const word = q.split(/\s+/)[0].toLowerCase();
   try {
-    if (fn && (rest.length < 2 || name === "cat")) { const res = await fn(rest.join(" ")); if (res != null) print(res); }
+    if (state.vim) print(await inVim(q));
+    else if (REG.has(word)) await runCommand(q);
     else await ghost(q);
   } finally {
     state.busy = false; prompt.style.visibility = "";
@@ -86,22 +137,23 @@ async function run(line) {
 
 input.addEventListener("input", () => { typed.textContent = input.value; });
 input.addEventListener("keydown", e => {
-  if (state.infected) return;
+  if (away()) return;
   if (e.key === "Enter") { const v = input.value; input.value = typed.textContent = ""; run(v); }
   else if (e.key === "ArrowUp" && history.length) { hIdx = Math.max(0, hIdx - 1); input.value = typed.textContent = history[hIdx]; e.preventDefault(); }
   else if (e.key === "ArrowDown") { hIdx = Math.min(history.length, hIdx + 1); input.value = typed.textContent = history[hIdx] || ""; e.preventDefault(); }
   else if (e.key === "Tab") {
     e.preventDefault();
-    const hit = Object.keys(C).filter(c => c.startsWith(input.value));
+    const hit = visible().filter(c => c.startsWith(input.value));
     if (input.value && hit.length === 1) input.value = typed.textContent = hit[0];
-  } else if (e.key === "l" && e.ctrlKey) { e.preventDefault(); C.clear(); }
+  } else if (e.key === "l" && e.ctrlKey) { e.preventDefault(); out.innerHTML = ""; }
 });
-function focusPane(id) {
+export function focusPane(id) {
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("focus", p.id === id));
   document.querySelectorAll(".wins span").forEach(s => s.classList.toggle("on", s.dataset.p === id));
 }
+export const focusInput = () => input.focus();
 document.addEventListener("click", e => {
-  if (state.infected) return;
+  if (away()) return;
   const c = e.target.closest("[data-c]");
   if (c) { if (!state.busy) run(c.dataset.c); return; }
   const w = e.target.closest(".wins span");
@@ -121,6 +173,7 @@ export function startShell() {
   const fab = $("fab");
   fab.addEventListener("click", () => { $("p-ask").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => input.focus({ preventScroll: true }), 400); });
   new IntersectionObserver(([e]) => fab.classList.toggle("away", e.isIntersecting), { threshold: .25 }).observe($("p-ask"));
+  setUser();
   hello();
   if (!phone.matches) input.focus();
 }

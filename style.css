@@ -110,6 +110,7 @@ body.alarm .app { animation: alarm .5s steps(1) infinite; }
   .chips { gap: 8px; }
   .chip { padding: 5px 10px; font-size: 13px; }
   .status { position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  #prompt { scroll-margin-bottom: calc(30px + env(safe-area-inset-bottom)); } /* keep it above the sticky status line */
   .status .wins, .status .right .opt { display: none; }
   .status .right { flex: 1; justify-content: flex-end; }
   .fab { position: fixed; right: 12px; bottom: calc(34px + env(safe-area-inset-bottom)); z-index: 30;
@@ -120,3 +121,33 @@ body.alarm .app { animation: alarm .5s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) {
   .cursor, body.alarm .app, #virus .box .big { animation: none !important; }
 }
+
+/* ---------- root (CTF solved) and god mode (konami) ---------- */
+body.root .ps1 b { color: var(--red); }
+body.root .status .sess { background: var(--red); }
+body.god .app { background: #000; filter: invert(1); }
+
+/* ---------- rm -rf / ---------- */
+.pane, .status { transition: opacity .35s, transform .35s; }
+.gone { opacity: 0 !important; transform: scaleY(.02); }
+#panic { position: fixed; inset: 0; z-index: 80; background: #000; color: var(--fg); padding: 24px; font-size: 13px; overflow: hidden; }
+#panic pre { margin: 0; white-space: pre-wrap; font: inherit; }
+
+/* ---------- hack ---------- */
+#hack { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; flex-direction: column; }
+#hack .bar { background: var(--line); padding: 2px 12px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+#hack .bar .prog { color: var(--acc); }
+#hack .code { flex: 1; margin: 0; padding: 16px; overflow: hidden; color: var(--acc); font: 13px/1.45 "JetBrains Mono", monospace; white-space: pre-wrap; }
+#hack .granted { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 92vw;
+                 background: var(--acc); color: #000; font-weight: 800; font-size: clamp(28px, 6vw, 72px); padding: 16px 32px;
+                 text-align: center; white-space: pre-wrap; animation: blink 1s steps(1) infinite; }
+#hack .granted small { display: block; font-size: 14px; font-weight: 400; margin-top: 10px; }
+
+/* ---------- tmux splits ---------- */
+.split-a, .split-b { position: absolute; inset: 0; overflow: hidden; }
+.pane.split-v > .split-a { right: 50%; }
+.pane.split-v > .split-b { left: 50%; border-left: 1px solid var(--strong); }
+.pane.split-h > .split-a { bottom: 50%; }
+.pane.split-h > .split-b { top: 50%; border-top: 1px solid var(--strong); }
+.split-b .ttl { position: absolute; top: 0; left: 0; z-index: 3; padding: 0 8px; font-size: 12px; line-height: 20px; background: var(--line); color: var(--mute); }
+.split-b pre { position: absolute; inset: 0; margin: 0; padding: 28px 12px 8px; clip-path: inset(22px 0 0 0); overflow: hidden; font: 12px/1.35 "JetBrains Mono", monospace; color: var(--fg); white-space: pre; }

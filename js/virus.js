@@ -1,5 +1,6 @@
 import { $, store, reduced } from "./util.js";
 import { state } from "./state.js";
+import { register } from "./shell.js";
 import { logLine } from "./log.js";
 import { agents, renderTop } from "./agents.js";
 import { seaSnapshot, setSeaOn } from "./ocean.js";
@@ -170,8 +171,10 @@ export function armVirus() {
   if (store.get("virused")) return;
   const tryIt = () => {
     if (state.infected || store.get("virused")) return;
-    if (state.busy || document.hidden || $("cmd").value || document.querySelector("#boot")) { setTimeout(tryIt, 8000); return; }
+    if (state.busy || state.takeover || state.vim || document.hidden || $("cmd").value || document.querySelector("#boot")) { setTimeout(tryIt, 8000); return; }
     virus();
   };
   setTimeout(tryIt, VIRUS_AFTER_MS);
 }
+
+register("virus", () => { virus(); return null; }, { hidden: true });

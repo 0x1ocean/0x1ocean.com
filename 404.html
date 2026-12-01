@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>kernel panic · 0x1ocean</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23000'/><rect x='3' y='11' width='8' height='2' fill='%23ff2020'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #000; color: #ededed; }
+  body { font: 13px/1.5 "JetBrains Mono", ui-monospace, monospace; padding: 24px; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
+  .red { color: #ff2020; } .mute { color: #7c7c7c; } .acc { color: #00ff5f; }
+  a { color: #fff; }
+  .cursor { display: inline-block; width: .62em; height: 1.15em; vertical-align: text-bottom; background: #fff; animation: b 1s steps(1) infinite; }
+  @keyframes b { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+<pre id="p"><span class="red">Kernel panic - not syncing: VFS: Unable to mount root fs on unknown-block(0,0)</span>
+the page you asked for is not in the ocean.
+
+<a href="/">→ back to /</a></pre>
+<script>
+  // Fill in the real path, then wait for a key to "reboot" home.
+  const path = location.pathname.replace(/[<>&"]/g, "");
+  const ts = n => `[  40.40${String(4000 + n).slice(-4)}]`;
+  document.getElementById("p").innerHTML = [
+    `${ts(1)} VFS: Cannot open root device "${path}" or unknown-block(0,0): error -404`,
+    `${ts(2)} Please append a correct "root=" boot option; here are the available partitions:`,
+    `${ts(3)} 0x1  /            the ocean`,
+    `${ts(4)} 0x2  /llms.txt     the ocean, for agents`,
+    `<span class="red">${ts(5)} Kernel panic - not syncing: VFS: Unable to mount root fs on ${path}</span>`,
+    `${ts(6)} CPU: 0 PID: 1 Comm: swapper/0 Not tainted 7.3.6-ocean #1337`,
+    `${ts(7)} Call Trace:`,
+    `${ts(8)}  mount_root+0x404/0x404`,
+    `${ts(9)}  you_typed_a_wrong_url+0x1/0x1`,
+    `${ts(10)} ---[ end Kernel panic - not syncing: VFS: Unable to mount root fs on ${path} ]---`,
+    ``,
+    `<span class="acc">press any key to reboot into /</span> <span class="mute">(or <a href="/">click here</a>)</span> <span class="cursor"></span>`,
+  ].join("\n");
+  const home = () => { location.href = "/"; };
+  addEventListener("keydown", home);
+  addEventListener("pointerdown", e => { if (!e.target.closest("a")) home(); });
+</script>
+</body>
+</html>

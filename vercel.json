@@ -1,0 +1,11 @@
+{
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Hello-Hacker", "value": "the source, the console, this header and the robots each hold a flag" },
+        { "key": "X-Flag", "value": "flag{headers_whisper_too}" }
+      ]
+    }
+  ]
+}
