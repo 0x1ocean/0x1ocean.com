@@ -613,9 +613,9 @@
     input.blur();
 
     // a process shows up in top
-    const evil = { name: "v1rus.exe", task: "spreading", p: 0, s: 0, state: "evil" };
+    const evil = { name: "v1rus", task: "spreading", p: 0, s: 0, state: "evil" };
     agents.push(evil); renderTop(0);
-    logLine(`<span class="red">unknown process v1rus.exe (pid 31337) started</span>`);
+    logLine(`<span class="red">unknown process v1rus (pid 31337) started</span>`);
     await wait(900);
     if (!ctl.stop) { document.body.classList.add("alarm"); await wait(reduced ? 0 : 1000); }
     document.body.classList.remove("alarm");
@@ -623,7 +623,7 @@
     // the alert
     const box = document.createElement("div");
     box.id = "virus";
-    box.innerHTML = `<div class="box"><div class="head">!! SECURITY ALERT !!</div><div class="body"><div class="big">0x1ocean.exe has infected your computer.</div><div id="vlog"></div></div></div>`;
+    box.innerHTML = `<div class="box"><div class="head">!! SECURITY ALERT !!</div><div class="body"><div class="big">v1rus has infected your computer.</div><div id="vlog"></div></div></div>`;
     document.body.appendChild(box);
     const vlog = box.querySelector("#vlog");
     const steps = [
@@ -665,7 +665,7 @@
     if (fallRestore) await fallRestore();
     removeEventListener("keydown", onKey);
     agents.splice(agents.indexOf(evil), 1); renderTop(0);
-    logLine(`<span class="acc">v1rus.exe</span> <span class="mute">was a joke. a visitor survived.</span>`);
+    logLine(`<span class="acc">v1rus</span> <span class="mute">was a joke. a visitor survived.</span>`);
     infected = false;
   }
 
